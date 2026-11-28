@@ -1,12 +1,15 @@
 // SC4Radio-Station - choose a radio station in SimCity 4 and hear only its music.
 //
 // Cheats (open the cheat box with Ctrl+X):
-//   Radio              list the stations
+//   Radio              open the Radio Station dialog (stations and volumes)
 //   Radio <station>    lock a station (number, folder name or 4-char id)
 //   Radio auto         back to the game's default (Region/Mayor switching)
 //   RadioNext / RadioPrev   cycle through the stations
 //   RadioSkip          skip to the next song
+#include "AudioSettings.h"
 #include "Logger.h"
+#include "RadioController.h"
+#include "RadioDialog.h"
 #include "RadioHook.h"
 #include "Settings.h"
 #include "StationCatalog.h"
@@ -96,6 +99,7 @@ public:
 	bool PostAppInit() override
 	{
 		settings.Load(iniPath);
+		RadioController::Init(iniPath, settings.rememberStation);
 
 		cIGZFrameWork* framework = RZGetFrameWork();
 		if (!RadioHook::Init(framework)) {
@@ -131,6 +135,7 @@ public:
 			}
 		}
 
+		AudioSettings::Init();
 		RegisterCheats(framework);
 		return true;
 	}
@@ -174,13 +179,15 @@ private:
 
 		switch (id) {
 		case kCheatRadio:
-			if (args.empty()) ShowStationList();
-			else if (_stricmp(args.c_str(), "auto") == 0) SetAutomatic();
+			if (args.empty()) {
+				if (!RadioDialog::Show()) ShowStationList();
+			}
+			else if (_stricmp(args.c_str(), "auto") == 0) RadioController::SetAutomatic();
 			else SelectByName(args);
 			break;
-		case kCheatRadioNext: Cycle(+1); break;
-		case kCheatRadioPrev: Cycle(-1); break;
-		case kCheatRadioSkip: RadioHook::PlayNextSong(); break;
+		case kCheatRadioNext: RadioController::Cycle(+1); break;
+		case kCheatRadioPrev: RadioController::Cycle(-1); break;
+		case kCheatRadioSkip: RadioController::SkipSong(); break;
 		}
 	}
 
@@ -210,46 +217,7 @@ private:
 			ShowMessage("Station not found: " + name + "\nType \"Radio\" for the list.", MB_ICONWARNING);
 			return;
 		}
-		Lock(s);
-	}
-
-	void Cycle(int step)
-	{
-		const std::vector<StationInfo> stations = StationCatalog::List();
-		if (stations.empty()) return;
-
-		uint32_t current = 0;
-		RadioHook::GetCurrentStation(current);
-		size_t pos = 0;
-		for (size_t i = 0; i < stations.size(); ++i) {
-			if (stations[i].index == current) pos = i;
-		}
-		const size_t n = stations.size();
-		Lock(stations[(pos + n + step) % n]);
-	}
-
-	void Lock(const StationInfo& s)
-	{
-		RadioHook::SetLockedStation(&s.key);
-		uint32_t index;
-		if (RadioHook::FindStation(s.key, index)) RadioHook::SwitchToStation(index);
-		Logger::Write("Station locked by the player: '%s'", s.DisplayName().c_str());
-		Save(s.DisplayName());
-	}
-
-	void SetAutomatic()
-	{
-		RadioHook::SetLockedStation(nullptr);
-		uint32_t gameStation;
-		if (RadioHook::GetLastGameRequest(gameStation)) RadioHook::SwitchToStation(gameStation);
-		Logger::Write("Automatic mode");
-		Save(std::string());
-	}
-
-	void Save(const std::string& station)
-	{
-		settings.station = station;
-		if (settings.rememberStation) settings.SaveStation(iniPath);
+		RadioController::Lock(s);
 	}
 
 	std::string iniPath;

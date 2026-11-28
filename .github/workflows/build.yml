@@ -53,4 +53,5 @@ jobs:
           compression-level: 0
           path: |
             ${{ env.DLL_PATH }}
+            SC4RadioStation.dat
             SC4RadioStation.ini

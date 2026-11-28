@@ -59,3 +59,43 @@ characters).
 Slot 14 (`0xACC348`) is replaced through `VirtualProtect`: while a station is locked, the index is replaced. The
 plugin's own calls use the original pointer (`0x8D3066`). At startup the plugin checks the vtables and the address of
 every slot it uses; if they do not match, it installs nothing.
+
+## Audio Options dialog and volumes
+
+UI script `0x00000000 / 0x96A006B0 / 0xCA53F06E` in `SimCity_1.dat`, top window id `0xEA53F5DB`, opened by
+`0x4F5163` (creates the window from the script, sets `winproc+0x10 = [0xB43CD8]`, initialises the controls in
+`0x4F44C0`).
+
+| Control | ID |
+|---|---|
+| Music check box / slider | `0x8A550C50` / `0x8A550C51` |
+| Sound check box / slider | `0x8A550C52` / `0x8A550C53` |
+| Playlist grid, Preview, Stop | `0x8A550C56`, `0x8A550C57`, `0x8A550C58` |
+| Custom Tunes check box | `0x8A550C5A` |
+| Accept / Cancel | `0xEA5509E4` / `0xEA5509E3` |
+
+Window procedure `0x4F4280`. Command messages (`cGZMessage` type 3: `dwData1` = code, `dwData2` = control id,
+`dwData3` = value):
+
+| Code | Meaning |
+|---|---|
+| `0x287259F6` | button clicked |
+| `0x287259F7`, `0x287259F8` | check box toggled (`dwData3` = state) |
+| `0x887113A3` | slider moved (`dwData3` = value) |
+| `0xE8711255` | combo box selection changed |
+| `0x9A1552D2` | grid |
+
+Type 5 with `dwData1 == 0x1B` (Esc) cancels. The handler `0x4F35F0` writes the preferences and calls the apply
+function:
+
+- `[0xB43CD8]` is the `SC4Preferences*` (the object `cISC4App::GetPreferences` returns); the audio section is at
+  `+0x04`: `+0x00` sound on (byte), `+0x04` sound volume, `+0x08` music volume, `+0x0C` music on.
+- Sliders run from 0 to 1000; volume = min + (max − min) × slider / 1000 (`0x4F1F90`). Ranges: music
+  `[0xB21A3C]`–`[0xB09884]`, sound `[0xB21A40]`–`[0xB09888]` (max `0x400`), loaded from the audio tuning exemplar
+  (properties `0x4A7CB3BA..0x4A7CB3BD`, fade `0x4A7CB3BF`) by `0x4F22C0`.
+- `0x4F2230` (`__thiscall`, reads only `this+0x10` = preferences): sends event `0x2A5B69C0` (sound volume, 0 when
+  off) to the sound system (`0x23CECBA0`) and the message `0xAA650860` (music on, music volume).
+
+The plugin's dialog (`ui/RadioStation.ui`, `0x00000000 / 0x96A006B0 / 0x5AD10C60`) reuses these images, fonts
+and attributes, writes the same preferences and calls `0x4F2230` with a stand-in whose `+0x10` is the preferences
+pointer. It checks the first bytes of `0x4F2230` and `0x4F22C0` before using them.

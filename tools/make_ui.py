@@ -1,0 +1,149 @@
+"""Generates ui/RadioStation.ui (SC4 UI script) from a compact layout.
+
+The attribute sets are copied from the game's own Audio Options dialog
+(SimCity_1.dat, UI 0x96A006B0/0xCA53F06E) and the MySim combo box
+(0x96A006B0/0x0A243D80), so the dialog looks like the rest of the game.
+Run: python tools/make_ui.py  (then python tools/build_dat.py)
+"""
+from pathlib import Path
+
+FLAGS = ("winflag_visible=yes winflag_enabled=yes winflag_moveable=yes winflag_sizeable=no winflag_sortable=no "
+         "winflag_pbuff={pbuff} winflag_pbufftrans=yes winflag_pbufferase=yes winflag_pbuffvid=no "
+         "winflag_alphablend={alpha} winflag_acceptfocus=yes winflag_mousetrans=no winflag_ignoremouse={ignore}")
+
+
+def flags(pbuff="no", alpha="no", ignore="no"):
+    return FLAGS.format(pbuff=pbuff, alpha=alpha, ignore=ignore)
+
+
+def area(r):
+    return "area=(%d,%d,%d,%d)" % r
+
+
+def gen(id_, r):
+    return ("<LEGACY clsid=GZWinGen iid=IGZWinGen id=0x%08x %s fillcolor=(0,0,0) %s image={46a006b0,144161e4} "
+            "blttype=edge userdata=0 moveable=yes sizeable=no defaultkeys=yes closevisible=yes gobackvisible=no "
+            "minmaxvisible=no closedisabled=no gobackdisabled=no minmaxdisabled=no titlebar=no fill=yes outline=no "
+            "paint=yes sidebar=no gutters=(64,64) >" % (id_, area(r), flags(alpha="yes")))
+
+
+def panel(r):
+    return ("<LEGACY clsid=GZWinBMP iid=IGZWinBMP %s fillcolor=(0,0,0) %s image={46a006b0,144161ee} "
+            "imagerect=(5,18,180,180) notify=no transparentbkg=yes edgeimage=yes >" % (area(r), flags(pbuff="yes")))
+
+
+def header_bmp(r):
+    return ("<LEGACY clsid=GZWinBMP iid=IGZWinBMP %s fillcolor=(0,0,0) winflag_visible=yes winflag_enabled=yes "
+            "winflag_moveable=yes winflag_sizeable=no winflag_sortable=no winflag_pbuff=yes winflag_pbufftrans=yes "
+            "winflag_pbufferase=yes winflag_pbuffvid=no winflag_alphablend=no winflag_acceptfocus=yes "
+            "winflag_mousetrans=yes winflag_ignoremouse=yes image={46a006b0,144161e4} imagerect=(12,12,78,78) "
+            "notify=no transparentbkg=yes edgeimage=yes >" % area(r))
+
+
+def text(r, caption, font="GenBodyMedium", id_=None, color="(63,73,103)"):
+    idpart = "id=0x%08x " % id_ if id_ else ""
+    return ('<LEGACY clsid=GZWinText iid=IGZWinText %s%s fillcolor=(63,73,103) caption="%s" %s font=%s '
+            'align=lefttop notify=no wrapped=no opaque=no forecolor=%s bkgcolor=(63,73,103) gutters=(2,2) '
+            'textoffsets=(0,0) >' % (idpart, area(r), caption, flags(ignore="yes"), font, color))
+
+
+def button(id_, r, caption):
+    return ('<LEGACY clsid=GZWinBtn iid=IGZWinBtn id=0x%08x %s fillcolor=(204,204,204) caption="%s" %s '
+            'image={46a006b0,144161eb} font=GenButton colorfontnormal=(63,73,103) colorfontdisabled=(102,102,102) '
+            'colorfonthilited=(63,73,103) colorfontnormalbkg=(0,0,0) colorfontdisabledbkg=(0,0,0) '
+            'colorfonthilitedbkg=(0,0,0) toggle=off triggerondown=off showcaption=yes fill=yes autosize=no '
+            'wrapcaption=no shiftcaption=yes tips=no tipsdelay=no tipstimeout=no style=standard gutters=(0,0,0,0) '
+            'tiptext="" tipoffsets=(0,0) tipflag=0x01000000 align=center btnclicksnd={ca47efd9,4a5c31d7} >'
+            % (id_, area(r), caption, flags(alpha="yes")))
+
+
+def checkbox(id_, r):
+    return ('<LEGACY clsid=GZWinBtn iid=IGZWinBtn id=0x%08x %s fillcolor=(204,204,204) %s '
+            'image={46a006b0,14416245} font=GenBodyMedium colorfontnormal=(63,73,103) colorfontdisabled=(102,102,102) '
+            'colorfonthilited=(63,73,103) colorfontnormalbkg=(0,0,0) colorfontdisabledbkg=(0,0,0) '
+            'colorfonthilitedbkg=(0,0,0) toggle=on triggerondown=off showcaption=no fill=yes autosize=no '
+            'wrapcaption=no shiftcaption=no tips=no tipsdelay=no tipstimeout=no style=radiocheck gutters=(10,3,10,3) '
+            'tiptext="" tipoffsets=(0,0) tipflag=0x01000000 align=right btnclicksnd={ca4d1943,8a5c324a} >'
+            % (id_, area(r), flags()))
+
+
+def slider(id_, r):
+    return ("<LEGACY clsid=GZWinSlider iid=IGZWinSlider id=0x%08x %s fillcolor=(0,0,0) %s minmaxvalue=(0,1000) "
+            "direction=horizontal image={46a006b0,46a006a7} initvalue=0 >" % (id_, area(r), flags(pbuff="yes", alpha="yes")))
+
+
+def combo(id_, r):
+    return ("<LEGACY clsid=GZWinCombo iid=IGZWinCombo id=0x%08x %s fillcolor=(222,232,227) winflag_visible=yes "
+            "winflag_enabled=yes winflag_moveable=no winflag_sizeable=no winflag_sortable=no winflag_pbuff=no "
+            "winflag_pbufftrans=yes winflag_pbufferase=yes winflag_pbuffvid=no winflag_alphablend=yes "
+            "winflag_acceptfocus=yes winflag_mousetrans=no winflag_ignoremouse=no font=GenBodyMedium "
+            "colorfontnormal=(63,73,103) colorfontdisabled=(170,170,170) colorfonthilited=(255,255,255) "
+            "highlightcolor=(17,34,102) editable=no outlinecolor=(0,0,0) initselection=0 "
+            "combodownarrowrect=(0,0,64,15) combodowncolor=(204,204,204) buttongutter=1 gutters=(3,2) "
+            'listelement="Automatic (game default)" >' % (id_, area(r)))
+
+
+def flatrect(r):
+    return ("<LEGACY clsid=GZWinFlatRect iid=IGZWinFlatRect %s fillcolor=(156,178,194) %s colorleft=(0,0,0) "
+            "colortop=(0,0,0) colorright=(0,0,0) colorbottom=(0,0,0) style=nofill >" % (area(r), flags(pbuff="yes", alpha="yes")))
+
+
+# Window IDs: keep in sync with src/RadioDialog.cpp
+DIALOG, COMBO, PREV, NEXT, SKIP, NOW = 0x5AD10C60, 0x5AD10C61, 0x5AD10C62, 0x5AD10C63, 0x5AD10C64, 0x5AD10C65
+MUSIC_CHECK, MUSIC_SLIDER, SOUND_CHECK, SOUND_SLIDER = 0x5AD10C66, 0x5AD10C67, 0x5AD10C68, 0x5AD10C69
+ACCEPT, CANCEL = 0x5AD10C6A, 0x5AD10C6B
+
+
+def tree():
+    return [
+        gen(DIALOG, (0, 0, 330, 332)), [
+            # Station panel
+            panel((5, 18, 319, 170)), [
+                text((15, 22, 295, 46), "Station", font="GenSubHeader"),
+                button(PREV, (20, 82, 104, 110), "Previous"),
+                button(NEXT, (114, 82, 198, 110), "Next"),
+                button(SKIP, (208, 82, 294, 110), "Skip Song"),
+                text((20, 120, 294, 140), "Now playing: -", id_=NOW),
+            ],
+            # Volume panel
+            panel((5, 172, 319, 286)), [
+                text((15, 14, 295, 38), "Volume", font="GenSubHeader"),
+                checkbox(MUSIC_CHECK, (24, 46, 42, 68)),
+                text((44, 47, 169, 65), "Music"),
+                slider(MUSIC_SLIDER, (172, 48, 302, 66)),
+                checkbox(SOUND_CHECK, (24, 76, 43, 98)),
+                text((44, 78, 169, 96), "Sound Effects"),
+                slider(SOUND_SLIDER, (172, 78, 302, 96)),
+            ],
+            # Title
+            header_bmp((16, 6, 311, 34)), [
+                text((0, 0, 295, 28), "Radio Station", font="GenHeader", color="(68,85,102)"),
+            ],
+            # The combo box is a direct child of the dialog (as in the MySim dialog),
+            # so its drop-down list is not clipped by a panel.
+            combo(COMBO, (25, 66, 299, 86)),
+            # Accept / Cancel
+            flatrect((9, 294, 321, 324)), [
+                button(ACCEPT, (0, 0, 150, 30), "Accept"),
+                button(CANCEL, (162, 0, 312, 30), "Cancel"),
+            ],
+        ],
+    ]
+
+
+def emit(items, depth, out):
+    for item in items:
+        if isinstance(item, list):
+            out.append("   " * depth + "<CHILDREN>")
+            emit(item, depth + 1, out)
+            out.append("   " * depth + "</CHILDREN>")
+        else:
+            out.append("   " * depth + item)
+
+
+if __name__ == "__main__":
+    lines = ["# Generated by tools/make_ui.py (SC4Radio-Station)"]
+    emit(tree(), 0, lines)
+    path = Path(__file__).resolve().parent.parent / "ui" / "RadioStation.ui"
+    path.write_bytes(("\r\n".join(lines) + "\r\n").encode("latin1"))
+    print("wrote", path)

@@ -14,11 +14,19 @@ set(GZCOM_DIR ${CMAKE_CURRENT_SOURCE_DIR}/vendor/gzcom-dll/gzcom-dll)
 add_library(SC4RadioStation SHARED
     src/SC4RadioStationDllDirector.cpp
     src/RadioHook.cpp
+    src/RadioController.cpp
+    src/RadioDialog.cpp
+    src/AudioSettings.cpp
     src/StationCatalog.cpp
     src/Settings.cpp
     src/Logger.cpp
     ${GZCOM_DIR}/src/cRZCOMDllDirector.cpp
     ${GZCOM_DIR}/src/cRZBaseString.cpp
+    ${GZCOM_DIR}/src/cRZBaseWinProc.cpp
+    ${GZCOM_DIR}/src/ScriptedDialogWinProcBase.cpp
+    ${GZCOM_DIR}/src/SC4UI.cpp
+    ${GZCOM_DIR}/src/SC4AutoGamePause.cpp
+    ${GZCOM_DIR}/src/StringResourceManager.cpp
 )
 
 target_include_directories(SC4RadioStation PRIVATE ${GZCOM_DIR}/include)

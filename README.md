@@ -43,7 +43,9 @@ plugin is built on the [gzcom-dll](https://github.com/SC4SDK/gzcom-dll) SDK.
   switching is redirected to it.
 - **Custom stations.** Every folder in `Radio\Stations` is a station. A new folder with a `Music` subfolder becomes a
   station at the next start: the plugin creates the `.id` file the game needs.
-- **Quick controls.** List, pick, cycle and skip from the cheat box (Ctrl+X).
+- **In-game dialog.** A *Radio Station* window in the game's own style: pick a station, previous / next / skip song,
+  and the music and sound effect volumes, with Accept and Cancel.
+- **Quick controls.** Pick, cycle and skip straight from the cheat box (Ctrl+X).
 - **Remembers your choice.** The station is saved in `SC4RadioStation.ini` and locked again at the next start.
 - **Safe.** It patches one entry of the radio's function table, checks the game build first and stays off (with a
   line in the log) on any version other than 1.1.641. No game file is modified apart from the `.id` files it creates.
@@ -56,10 +58,10 @@ plugin is built on the [gzcom-dll](https://github.com/SC4SDK/gzcom-dll) SDK.
 
 ## Installation
 
-1. Download `SC4RadioStation.dll` and `SC4RadioStation.ini` from the [releases](../../releases), or
-   [build them](#building-from-source).
-2. Copy both files to the **top level** of the Plugins folder (`Documents\SimCity 4\Plugins`), not to a subfolder:
-   the game loads DLL plugins only from there.
+1. Download `SC4RadioStation.dll`, `SC4RadioStation.dat` and `SC4RadioStation.ini` from the
+   [releases](../../releases), or [build them](#building-from-source).
+2. Copy the three files to the **top level** of the Plugins folder (`Documents\SimCity 4\Plugins`), not to a
+   subfolder: the game loads DLL plugins only from there. `SC4RadioStation.dat` holds the dialog.
 3. Start the game. `SC4RadioStation.log` appears next to the DLL and lists the stations it found:
    ```
    SC4Radio-Station 0.1.0
@@ -70,17 +72,27 @@ plugin is built on the [gzcom-dll](https://github.com/SC4SDK/gzcom-dll) SDK.
 
 ## Usage
 
-Open the cheat box with **Ctrl+X** and type one of these commands:
+Open the cheat box with **Ctrl+X** and type `Radio` to open the **Radio Station** dialog:
+
+| Control | Effect |
+|---|---|
+| Station list | *Automatic (game default)* or any station; the choice applies at once. |
+| Previous / Next | Locks the previous / next station. |
+| Skip Song | Next song of the current station. |
+| Music, Sound Effects | On/off and volume, the same settings as the game's Audio Options. |
+| Accept / Cancel | Keep the changes, or go back to the station and volumes you had when the dialog opened. |
+
+The same actions are available as commands in the cheat box:
 
 | Command | Effect |
 |---|---|
-| `Radio` | Shows the stations; `>` marks the one playing, `[locked]` the locked one. |
+| `Radio` | Opens the dialog (without `SC4RadioStation.dat`, a plain list of the stations). |
 | `Radio <station>` | Locks a station: its number in the list, its folder name or its 4-character id (`Radio 2`, `Radio Jazz`, `Radio krgn`). |
 | `Radio auto` | Back to the game's behaviour: Region music in the region view, Mayor music in cities. |
 | `RadioNext` / `RadioPrev` | Locks the next / previous station. |
 | `RadioSkip` | Skips to the next song. |
 
-The station list opens in a Windows message box, which is best used with the game in windowed mode.
+The game pauses while the dialog is open, as with its other dialogs.
 
 ## Adding a station
 
@@ -133,6 +145,11 @@ SC4Radio-Station replaces that slot. While a station is locked, any index the ga
 locked station's; the plugin's own calls use the original function. At startup it checks the vtables and the address
 of every slot it uses, and does nothing if they do not match the 1.1.641 executable.
 
+The volumes use the game's preferences (`SC4Preferences`, audio section) and the same function the Audio Options
+dialog calls to apply them, with the volume ranges of the game's audio tuning, so both dialogs always agree. The
+dialog is a UI script (`ui/RadioStation.ui`) built from the attributes of the game's Audio Options window and packed
+into `SC4RadioStation.dat`.
+
 The addresses and the analysis of the executable are documented in [docs/exe-analysis.md](docs/exe-analysis.md).
 
 ## Building from source
@@ -161,16 +178,26 @@ cmake --build build --config Release
 
 The DLL is `build\Release\SC4RadioStation.dll`.
 
+**Dialog**
+
+`SC4RadioStation.dat` is in the repository. After changing the layout in `tools/make_ui.py`, rebuild it with
+Python 3:
+
+```sh
+python tools/make_ui.py
+python tools/build_dat.py
+```
+
 ## Releases
 
 The workflows in `.github/workflows` run only for the `master` branch:
 
 - `build.yml` builds the DLL on every push to `master` and every pull request into `master`, and keeps it as a
-  workflow artifact with `SC4RadioStation.ini`. Work on `staging` is built when it is merged or proposed into
+  workflow artifact with `SC4RadioStation.dat` and `SC4RadioStation.ini`. Work on `staging` is built when it is merged or proposed into
   `master`.
 - `release.yml` runs for a `vMAJOR.MINOR.PATCH` tag (or `v1.0.0-rc.1` for a prerelease). It refuses tags on commits
   that are not in `master` and tags that do not match `kModVersion` in `src/Version.h`. Then the reusable workflow of
-  [sc4-dll-actions](https://github.com/memo33/sc4-dll-actions) builds a zip with the DLL, the INI, README, changelog,
+  [sc4-dll-actions](https://github.com/memo33/sc4-dll-actions) builds a zip with the DLL, the DAT, the INI, README, changelog,
   licenses and `SHA256SUMS.txt`, attests the zip and the DLL, and leaves them in a draft release.
 
 To release, merge `staging` into `master`, then tag the merge commit and push the tag:
@@ -209,6 +236,8 @@ Dependabot proposes updates of the actions to `master` once a month.
 | A folder is missing from the list | It needs a `.id` file, or a `Music` subfolder with `AutoCreateIdFiles=true`. Check the log for `Cannot create` (the game folder may be read-only). |
 | Two folders select the same station | Their `.id` files start with the same 4 characters: rename one. |
 | `Radio` does nothing | Type the command in the Ctrl+X box, without extra characters before it. |
+| `Radio` shows a plain list instead of the dialog | `SC4RadioStation.dat` is missing from the top level of `Plugins`. |
+| The volume controls are greyed out | The log says why (`Volume controls disabled`); the station controls still work. |
 | No music at all | Music must be on in the game's audio options, and the station's `Music` folder must contain supported files. |
 
 ## Contributing
