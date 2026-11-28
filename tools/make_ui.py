@@ -41,11 +41,24 @@ def header_bmp(r):
             "notify=no transparentbkg=yes edgeimage=yes >" % area(r))
 
 
-def text(r, caption, font="GenBodyMedium", id_=None, color="(63,73,103)"):
+def text(r, caption, font="GenBodyMedium", id_=None, color="(63,73,103)", wrapped="no"):
     idpart = "id=0x%08x " % id_ if id_ else ""
     return ('<LEGACY clsid=GZWinText iid=IGZWinText %s%s fillcolor=(63,73,103) caption="%s" %s font=%s '
-            'align=lefttop notify=no wrapped=no opaque=no forecolor=%s bkgcolor=(63,73,103) gutters=(2,2) '
-            'textoffsets=(0,0) >' % (idpart, area(r), caption, flags(ignore="yes"), font, color))
+            'align=lefttop notify=no wrapped=%s opaque=no forecolor=%s bkgcolor=(63,73,103) gutters=(2,2) '
+            'textoffsets=(0,0) >' % (idpart, area(r), caption, flags(ignore="yes"), font, wrapped, color))
+
+
+def logo_frame(r):
+    # Bordered frame like the game's playlist box (Audio Options).
+    return ("<LEGACY clsid=GZWinFlatRect iid=IGZWinFlatRect %s fillcolor=(237,243,240) %s colorleft=(63,73,103) "
+            "colortop=(63,73,103) colorright=(63,73,103) colorbottom=(63,73,103) style=left style=top style=right "
+            "style=bottom >" % (area(r), flags(pbuff="yes")))
+
+
+def logo_bitmap(id_, r):
+    # Image set from code, like the MySim photo (0xEA9457BA); no image in the script.
+    return ("<LEGACY clsid=GZWinBMP iid=IGZWinBMP id=0x%08x %s fillcolor=(237,243,240) %s imagerect=(0,0,%d,%d) "
+            "notify=no transparentbkg=no edgeimage=no >" % (id_, area(r), flags(pbuff="yes"), r[2] - r[0], r[3] - r[1]))
 
 
 def button(id_, r, caption):
@@ -114,23 +127,25 @@ def icon_button(id_, r, image, tip):
 # Window IDs: keep in sync with src/RadioDialog.cpp and src/RadioIcon.cpp
 DIALOG, COMBO, PREV, NEXT, SKIP, NOW = 0x5AD10C60, 0x5AD10C61, 0x5AD10C62, 0x5AD10C63, 0x5AD10C64, 0x5AD10C65
 MUSIC_CHECK, MUSIC_SLIDER, SOUND_CHECK, SOUND_SLIDER = 0x5AD10C66, 0x5AD10C67, 0x5AD10C68, 0x5AD10C69
-ACCEPT, CANCEL = 0x5AD10C6A, 0x5AD10C6B
+ACCEPT, CANCEL, LOGO = 0x5AD10C6A, 0x5AD10C6B, 0x5AD10C6C
 ICON_CONTAINER, ICON_BUTTON, ICON_IMAGE = 0x5AD10C70, 0x5AD10C71, 0x5AD10C72
 
 
 def tree():
     return [
-        gen(DIALOG, (0, 0, 330, 332)), [
-            # Station panel
-            panel((5, 18, 319, 170)), [
+        gen(DIALOG, (0, 0, 330, 386)), [
+            # Station panel: logo on the left, station list and "now playing" on the right
+            panel((5, 18, 319, 222)), [
                 text((15, 22, 295, 46), "Station", font="GenSubHeader"),
-                button(PREV, (20, 82, 104, 110), "Previous"),
-                button(NEXT, (114, 82, 198, 110), "Next"),
-                button(SKIP, (208, 82, 294, 110), "Skip Song"),
-                text((20, 120, 294, 140), "Now playing: -", id_=NOW),
+                logo_frame((18, 52, 120, 154)),
+                logo_bitmap(LOGO, (21, 55, 117, 151)),       # 96 x 96 = StationLogo::kSize
+                text((130, 84, 296, 150), "Now playing: -", id_=NOW, wrapped="yes"),
+                button(PREV, (20, 164, 104, 192), "Previous"),
+                button(NEXT, (114, 164, 198, 192), "Next"),
+                button(SKIP, (208, 164, 294, 192), "Skip Song"),
             ],
             # Volume panel
-            panel((5, 172, 319, 286)), [
+            panel((5, 226, 319, 340)), [
                 text((15, 14, 295, 38), "Volume", font="GenSubHeader"),
                 checkbox(MUSIC_CHECK, (24, 46, 42, 68)),
                 text((44, 47, 169, 65), "Music"),
@@ -145,9 +160,9 @@ def tree():
             ],
             # The combo box is a direct child of the dialog (as in the MySim dialog),
             # so its drop-down list is not clipped by a panel.
-            combo(COMBO, (25, 66, 299, 86)),
+            combo(COMBO, (135, 70, 301, 90)),
             # Accept / Cancel
-            flatrect((9, 294, 321, 324)), [
+            flatrect((9, 348, 321, 378)), [
                 button(ACCEPT, (0, 0, 150, 30), "Accept"),
                 button(CANCEL, (162, 0, 312, 30), "Cancel"),
             ],

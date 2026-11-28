@@ -1,5 +1,6 @@
 #include "StationCatalog.h"
 #include "Logger.h"
+#include "StationLogo.h"
 #include <windows.h>
 #include <algorithm>
 #include <cctype>
@@ -12,6 +13,7 @@ namespace
 	{
 		std::string folder;
 		std::string idName; // basename of the *.id file, the game uses its first 4 chars
+		std::string dir;    // full path with a trailing backslash
 	};
 
 	std::vector<FolderEntry> g_folders;
@@ -127,7 +129,7 @@ int StationCatalog::Scan(const std::string& gameRadioDir, const std::string& cus
 		if (id.empty()) continue;
 		id = id.substr(0, id.size() - 3);
 		usedKeys.insert(Lower(id.substr(0, 4)));
-		g_folders.push_back({ folder, id });
+		g_folders.push_back({ folder, id, gameStations + folder + "\\" });
 	}
 
 	// Custom stations: <Plugins>\085-radio-stations\<station>\*.mp3
@@ -174,7 +176,7 @@ int StationCatalog::Scan(const std::string& gameRadioDir, const std::string& cus
 			id = key;
 		}
 		usedKeys.insert(Lower(id));
-		g_folders.push_back({ folder, id });
+		g_folders.push_back({ folder, id, stationDir });
 		++count;
 	}
 	return count;
@@ -234,4 +236,18 @@ bool StationCatalog::Resolve(const std::string& rawText, StationInfo& out)
 		}
 	}
 	return false;
+}
+
+void StationCatalog::PrepareLogos()
+{
+	for (const StationInfo& s : List()) {
+		std::string image;
+		for (const FolderEntry& e : g_folders) {
+			if (KeyMatches(e.idName, s.key)) {
+				image = StationLogo::FindImage(e.dir);
+				break;
+			}
+		}
+		StationLogo::Prepare(s.key.Str(), image, s.DisplayName());
+	}
 }

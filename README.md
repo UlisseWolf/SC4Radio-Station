@@ -42,7 +42,7 @@ plugin is built on the [gzcom-dll](https://github.com/SC4SDK/gzcom-dll) SDK.
 - **Lock a station.** The station you choose keeps playing in the region view and in every city; the game's automatic
   switching is redirected to it.
 - **Custom stations without configuration.** A folder of MP3 files in `Plugins\085-radio-stations` is a station,
-  named after the folder. No `.ini`, `.id` or DAT file to write.
+  named after the folder, with its logo taken from an image in the folder. No `.ini`, `.id` or DAT file to write.
 - **Radio button.** A radio icon over the game window, in the region view and in cities, opens the dialog with one
   click; position and visibility are set in the INI.
 - **In-game dialog.** A *Radio Station* window in the game's own style: pick a station, previous / next / skip song,
@@ -83,6 +83,7 @@ Click the **radio button** in the top-right corner of the game window (region vi
 | Control | Effect |
 |---|---|
 | Station list | *Automatic (game default)* or any station; the choice applies at once. |
+| Logo, Now playing | Logo and name of the station that is playing. |
 | Previous / Next | Locks the previous / next station. |
 | Skip Song | Next song of the current station. |
 | Music, Sound Effects | On/off and volume, the same settings as the game's Audio Options. |
@@ -109,6 +110,7 @@ station:
 ```
 Plugins\085-radio-stations\
 ├── Jazz FM\             the folder name is the station name
+│   ├── logo.png         the station logo (optional)
 │   ├── track01.mp3
 │   └── track02.mp3
 └── Rock City\
@@ -120,6 +122,9 @@ Plugins\085-radio-stations\
 
 - Put the audio files **directly in the station folder**. The game plays `.mp3`, `.wav` and `.xa` files and `.m3u` /
   `.pls` playlists.
+- **Logo:** `logo.png`, or else the first `.png`, `.jpg`, `.jpeg`, `.bmp` or `.gif` image in the station folder. Any
+  size works: it is fitted into a 96 × 96 square, keeping its proportions (a square image looks best). Without an
+  image, the plugin draws a logo with the station's initials; the game's Region and Mayor stations get one too.
 - Restart the game to load new stations.
 - Nothing else is needed. The game identifies stations by a 4-character name read from a `.id` file, so the plugin
   writes a hidden one in each station folder (and renames it if two stations would clash). You never edit it.
@@ -170,6 +175,10 @@ main window after every `PostRegionInit` / `PostCityInit` message and brought to
 Custom stations are loaded with the game's own station loader: the plugin points the radio at
 `085-radio-stations`, empties the loader's `Stations\` and `Music\` path parts so that it scans that folder and
 reads the music from each station folder, then puts the game's stations back in front of the new ones.
+
+A GZWinBMP window shows its image without scaling, so the plugin fits each logo into 96 × 96 with Windows Imaging
+Component, saves it as a PNG in `%TEMP%\SC4RadioStation`, loads it with the game's Gimex image loader (the same call
+the game uses for images read from disk) and hands the buffer to the dialog's logo window.
 
 The addresses and the analysis of the executable are documented in [docs/exe-analysis.md](docs/exe-analysis.md).
 
@@ -255,6 +264,7 @@ Dependabot proposes updates of the actions to `master` once a month.
 |---|---|
 | No `SC4RadioStation.log` | The DLL must be at the top level of `Plugins`, not in a subfolder. |
 | `Unsupported game build` in the log | Only version 1.1.641 is supported. |
+| A logo is not shown | The log says if the image could not be read (`Cannot read the logo`); the default logo is used instead. Convert the image to PNG. |
 | A station is missing from the list | It must be a subfolder of `Plugins\085-radio-stations` with audio files directly inside (not in a `Music` subfolder); the log says why a folder was skipped. Restart the game after adding it. |
 | `Radio` does nothing | Type the command in the Ctrl+X box, without extra characters before it. |
 | `Radio` shows a plain list instead of the dialog, or no radio button | `SC4RadioStation.dat` is missing from the top level of `Plugins`. |

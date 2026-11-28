@@ -14,6 +14,7 @@
 #include "RadioHook.h"
 #include "Settings.h"
 #include "StationCatalog.h"
+#include "StationLogo.h"
 #include "Version.h"
 
 #include "cIGZApp.h"
@@ -148,6 +149,7 @@ public:
 		for (const StationInfo& s : StationCatalog::List()) {
 			Logger::Write("Station %u: '%s' (id %s)", s.index + 1, s.DisplayName().c_str(), s.key.Str().c_str());
 		}
+		StationCatalog::PrepareLogos();
 
 		if (!settings.station.empty()) {
 			StationInfo s;
@@ -185,6 +187,7 @@ public:
 			msgServer->RemoveNotification(this, kSC4MessagePostRegionInit);
 		}
 		RadioIcon::Shutdown();
+		StationLogo::Shutdown();
 		return true;
 	}
 

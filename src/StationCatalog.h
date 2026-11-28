@@ -28,6 +28,9 @@ namespace StationCatalog
 	// Stations currently loaded by the game, in radio order.
 	std::vector<StationInfo> List();
 
+	// Prepares the logo of every loaded station (see StationLogo).
+	void PrepareLogos();
+
 	// Accepts a 1-based number from List(), a folder name or a 4-character id
 	// (case-insensitive).
 	bool Resolve(const std::string& text, StationInfo& out);

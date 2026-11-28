@@ -121,3 +121,19 @@ pointer. It checks the first bytes of `0x4F2230` and `0x4F22C0` before using the
 - The plugin AddRefs the game's stations, sets the radio directory (slot 29) to `085-radio-stations`, points the two
   globals at `""`, runs the loader, restores globals and directory, then rebuilds the list as game stations followed
   by the custom ones (AddStation takes over the extra references) and reselects the current station.
+
+## Images from disk and GZWinBMP (station logos)
+
+- Gimex image loader: `GetClassObject(0xA2FFB5D3, 0x02FFBB60)` (CLSID / IID of cIGZGimexFactory). The game loads
+  images read from disk with slot 4, `LoadFromFile(cIGZString const& path, cIGZBuffer** out, colorType)`, colour type
+  8 (R8G8B8), e.g. at `0x42BEF9` and in the image wrapper `0x6027C0` (the global `[0xB43CD0]` holds the same factory).
+- `GZWinBMP`: script class id `0x82FE68C4`, interface `IGZWinBMP` = `0xC12CEA13` (name table at `0x953066`); object
+  `new 0xFC`, constructor `0x9BC4BA`, cIGZWinBMP sub-object at `+0xD8` with vtable `0xADF66C`.
+  - slot 3 `AsIGZWin`, slot 4 `SetImage(cIGZBuffer*)` (`0x9BC57E`: AddRef the new buffer, Release the old one, reset
+    the image area to (0, 0, window width, window height) clamped to the buffer, redraw), slot 8/9 Set/GetImageRect.
+  - No scaling: a buffer larger than the window is cropped, a smaller one leaves the rest empty.
+- The MySim photo uses this path: `GetChildAs(0xEA9457BA, 0xC12CEA13)` then slot 4 with a buffer loaded from disk
+  (`0x4385FB`).
+- The plugin fits each logo into 96 × 96 on the frame colour (237, 243, 240) with WIC, writes
+  `%TEMP%\SC4RadioStation\logo_<id>.png`, loads it with Gimex slot 4 (type 8) and calls slot 4 of the dialog's
+  GZWinBMP `0x5AD10C6C`, after checking that the slot holds `0x9BC57E`.

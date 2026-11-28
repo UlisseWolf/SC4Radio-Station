@@ -4,6 +4,7 @@
 #include "RadioController.h"
 #include "RadioHook.h"
 #include "StationCatalog.h"
+#include "StationLogo.h"
 
 #include "cGZMessage.h"
 #include "cGZPersistResourceKey.h"
@@ -39,6 +40,7 @@ namespace
 	constexpr uint32_t kSoundSlider = 0x5AD10C69;
 	constexpr uint32_t kAcceptButton = 0x5AD10C6A;
 	constexpr uint32_t kCancelButton = 0x5AD10C6B;
+	constexpr uint32_t kLogoBitmap = 0x5AD10C6C;
 
 	// Command codes (cGZMessage type 3, dwData1), as handled by the game's
 	// Audio Options window procedure (0x4F4280). dwData2 = control id, dwData3 = value.
@@ -174,6 +176,7 @@ namespace
 				for (const StationInfo& s : stations) {
 					if (s.index == current) {
 						caption += s.DisplayName();
+						StationLogo::Show(pWin, kLogoBitmap, s.key.Str());
 						found = true;
 					}
 				}

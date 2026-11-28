@@ -17,6 +17,7 @@ add_library(SC4RadioStation SHARED
     src/RadioController.cpp
     src/RadioDialog.cpp
     src/RadioIcon.cpp
+    src/StationLogo.cpp
     src/AudioSettings.cpp
     src/StationCatalog.cpp
     src/Settings.cpp
@@ -31,7 +32,7 @@ add_library(SC4RadioStation SHARED
 )
 
 target_include_directories(SC4RadioStation PRIVATE ${GZCOM_DIR}/include)
-target_link_libraries(SC4RadioStation PRIVATE shell32)
+target_link_libraries(SC4RadioStation PRIVATE shell32 ole32 windowscodecs uuid gdi32)
 target_compile_definitions(SC4RadioStation PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX _CRT_SECURE_NO_WARNINGS)
 
 if (MSVC)

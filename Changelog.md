@@ -15,6 +15,8 @@ First version. Not yet tested in game.
 - Volumes through the game's audio preferences and apply function, with the ranges of its audio tuning.
 - Cheats: `Radio` (dialog), `Radio <station>` (by number, folder name or 4-character id), `Radio auto`,
   `RadioNext`, `RadioPrev`, `RadioSkip`.
+- Station logos: `logo.png` or the first image in the station folder, fitted into 96 × 96; a logo with the initials
+  when there is none. Shown in the dialog with the station that is playing.
 - Custom stations from `Plugins\085-radio-stations`: one folder of audio files per station, named after the folder,
   loaded with the game's station loader after the game's own stations; the plugin manages hidden `.id` files.
 - `SC4RadioStation.ini` with `Station` and `RememberStation`; `SC4RadioStation.log` next to the
