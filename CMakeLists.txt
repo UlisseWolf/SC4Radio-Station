@@ -16,6 +16,7 @@ add_library(SC4RadioStation SHARED
     src/RadioHook.cpp
     src/RadioController.cpp
     src/RadioDialog.cpp
+    src/RadioIcon.cpp
     src/AudioSettings.cpp
     src/StationCatalog.cpp
     src/Settings.cpp

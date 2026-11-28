@@ -10,6 +10,7 @@
 #include "Logger.h"
 #include "RadioController.h"
 #include "RadioDialog.h"
+#include "RadioIcon.h"
 #include "RadioHook.h"
 #include "Settings.h"
 #include "StationCatalog.h"
@@ -19,12 +20,14 @@
 #include "cIGZCheatCodeManager.h"
 #include "cIGZFrameWork.h"
 #include "cIGZMessage2Standard.h"
+#include "cIGZMessageServer2.h"
 #include "cIGZMessageTarget2.h"
 #include "cIGZString.h"
 #include "cISC4App.h"
 #include "cRZBaseString.h"
 #include "cRZCOMDllDirector.h"
 #include "GZCLSIDDefs.h"
+#include "GZServPtrs.h"
 
 #include <windows.h>
 #include <string>
@@ -36,6 +39,9 @@ namespace
 	constexpr uint32_t kGZIID_cISC4App = 0x26CE01C0;
 	constexpr uint32_t kGZIID_cIGZCheatCodeManager = 0xA1085722;
 	constexpr uint32_t kGZMSG_CheatIssued = 0x230E27AC;
+	// From the message name table of SimCity 4.exe 1.1.641 (0xB082B0, 0xB08680).
+	constexpr uint32_t kSC4MessagePostCityInit = 0x26D31EC1;
+	constexpr uint32_t kSC4MessagePostRegionInit = 0xCBB5BB45;
 
 	constexpr uint32_t kCheatRadio = 0x5AD10C50;
 	constexpr uint32_t kCheatRadioNext = 0x5AD10C51;
@@ -137,12 +143,39 @@ public:
 
 		AudioSettings::Init();
 		RegisterCheats(framework);
+
+		RadioIcon::Placement placement;
+		placement.visible = settings.iconVisible;
+		placement.x = settings.iconX;
+		placement.y = settings.iconY;
+		RadioIcon::Init(placement);
+
+		cIGZMessageServer2Ptr msgServer;
+		if (msgServer) {
+			msgServer->AddNotification(this, kSC4MessagePostCityInit);
+			msgServer->AddNotification(this, kSC4MessagePostRegionInit);
+		}
+		return true;
+	}
+
+	bool PreAppShutdown() override
+	{
+		cIGZMessageServer2Ptr msgServer;
+		if (msgServer) {
+			msgServer->RemoveNotification(this, kSC4MessagePostCityInit);
+			msgServer->RemoveNotification(this, kSC4MessagePostRegionInit);
+		}
+		RadioIcon::Shutdown();
 		return true;
 	}
 
 	bool DoMessage(cIGZMessage2* pMessage) override
 	{
-		if (pMessage->GetType() == kGZMSG_CheatIssued) {
+		const uint32_t type = pMessage->GetType();
+		if (type == kSC4MessagePostCityInit || type == kSC4MessagePostRegionInit) {
+			RadioIcon::Refresh();
+		}
+		else if (type == kGZMSG_CheatIssued) {
 			auto* msg = static_cast<cIGZMessage2Standard*>(pMessage);
 			auto* text = static_cast<cIGZString*>(msg->GetVoid2());
 			OnCheat(msg->GetData1(), text ? text->ToChar() : "");

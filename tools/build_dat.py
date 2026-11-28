@@ -7,9 +7,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
-# (type, group, instance, file) - keep in sync with src/RadioDialog.cpp
+# (type, group, instance, file) - keep in sync with src/RadioDialog.cpp and src/RadioIcon.cpp
 RESOURCES = [
-    (0x00000000, 0x96A006B0, 0x5AD10C60, ROOT / "ui" / "RadioStation.ui"),
+    (0x00000000, 0x96A006B0, 0x5AD10C60, ROOT / "ui" / "RadioStation.ui"),   # dialog script
+    (0x00000000, 0x96A006B0, 0x5AD10C70, ROOT / "ui" / "RadioIcon.ui"),      # button script
+    (0x856DDBAC, 0x46A006B0, 0x5AD10C72, ROOT / "ui" / "RadioIcon.png"),     # button image (4 frames)
 ]
 
 

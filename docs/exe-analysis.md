@@ -99,3 +99,14 @@ function:
 The plugin's dialog (`ui/RadioStation.ui`, `0x00000000 / 0x96A006B0 / 0x5AD10C60`) reuses these images, fonts
 and attributes, writes the same preferences and calls `0x4F2230` with a stand-in whose `+0x10` is the preferences
 pointer. It checks the first bytes of `0x4F2230` and `0x4F22C0` before using them.
+
+## Radio button
+
+- Button images are horizontal strips of 4 frames, left to right: disabled, normal, pressed, highlighted (toolbar
+  icons such as Audio Options `0x46A006B0 / 0x1441631B` are 160 × 29, four 40 × 29 frames).
+- The toolbar button template is the Audio Options button `0xA98F4F88` of UI `0x96A006B0 / 0xAA920991`.
+- Messages (from the name table at `0xB08xxx`, pairs of id and name): `kSC4MessagePostCityInit` `0x26D31EC1`,
+  `kSC4MessagePostRegionInit` `0xCBB5BB45`, `kSC4MessagePreRegionShutdown` `0x8BB5BB46`.
+- The plugin's button is UI `0x96A006B0 / 0x5AD10C70` (container `0x5AD10C70`, button `0x5AD10C71`) with image
+  `0x856DDBAC / 0x46A006B0 / 0x5AD10C72`, created as a child of `cISC4App::GetMainWindow()` and pulled to the front
+  after each region or city init.

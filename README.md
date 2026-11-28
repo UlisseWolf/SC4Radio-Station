@@ -43,6 +43,8 @@ plugin is built on the [gzcom-dll](https://github.com/SC4SDK/gzcom-dll) SDK.
   switching is redirected to it.
 - **Custom stations.** Every folder in `Radio\Stations` is a station. A new folder with a `Music` subfolder becomes a
   station at the next start: the plugin creates the `.id` file the game needs.
+- **Radio button.** A radio icon over the game window, in the region view and in cities, opens the dialog with one
+  click; position and visibility are set in the INI.
 - **In-game dialog.** A *Radio Station* window in the game's own style: pick a station, previous / next / skip song,
   and the music and sound effect volumes, with Accept and Cancel.
 - **Quick controls.** Pick, cycle and skip straight from the cheat box (Ctrl+X).
@@ -61,7 +63,8 @@ plugin is built on the [gzcom-dll](https://github.com/SC4SDK/gzcom-dll) SDK.
 1. Download `SC4RadioStation.dll`, `SC4RadioStation.dat` and `SC4RadioStation.ini` from the
    [releases](../../releases), or [build them](#building-from-source).
 2. Copy the three files to the **top level** of the Plugins folder (`Documents\SimCity 4\Plugins`), not to a
-   subfolder: the game loads DLL plugins only from there. `SC4RadioStation.dat` holds the dialog.
+   subfolder: the game loads DLL plugins only from there. `SC4RadioStation.dat` holds the dialog and the radio
+   button.
 3. Start the game. `SC4RadioStation.log` appears next to the DLL and lists the stations it found:
    ```
    SC4Radio-Station 0.1.0
@@ -72,7 +75,10 @@ plugin is built on the [gzcom-dll](https://github.com/SC4SDK/gzcom-dll) SDK.
 
 ## Usage
 
-Open the cheat box with **Ctrl+X** and type `Radio` to open the **Radio Station** dialog:
+Click the **radio button** in the top-right corner of the game window (region view or city) to open the
+**Radio Station** dialog. The cheat `Radio` (Ctrl+X) opens it too.
+
+![Radio button](ui/RadioIcon.png)
 
 | Control | Effect |
 |---|---|
@@ -127,6 +133,9 @@ Radio\Stations\
 Station=auto
 RememberStation=true
 AutoCreateIdFiles=true
+ShowIcon=true
+IconX=-8
+IconY=8
 ```
 
 | Key | Default | Description |
@@ -134,6 +143,8 @@ AutoCreateIdFiles=true
 | `Station` | `auto` | Station locked at startup: folder name or 4-character id; `auto` keeps the game's behaviour. |
 | `RememberStation` | `true` | Saves the station chosen with the cheats to `Station`. |
 | `AutoCreateIdFiles` | `true` | Creates the missing `.id` files of station folders that have a `Music` subfolder. |
+| `ShowIcon` | `true` | Shows the radio button over the game window. |
+| `IconX`, `IconY` | `-8`, `8` | Button position in pixels from the left / top edge of the game window; a negative value is measured from the right / bottom edge. |
 
 ## How it works
 
@@ -148,7 +159,9 @@ of every slot it uses, and does nothing if they do not match the 1.1.641 executa
 The volumes use the game's preferences (`SC4Preferences`, audio section) and the same function the Audio Options
 dialog calls to apply them, with the volume ranges of the game's audio tuning, so both dialogs always agree. The
 dialog is a UI script (`ui/RadioStation.ui`) built from the attributes of the game's Audio Options window and packed
-into `SC4RadioStation.dat`.
+into `SC4RadioStation.dat`. The radio button is a second script (`ui/RadioIcon.ui`) created as a child of the game's
+main window after every `PostRegionInit` / `PostCityInit` message and brought to the front; its image is a
+4-frame strip (disabled, normal, pressed, highlighted) like the game's toolbar icons.
 
 The addresses and the analysis of the executable are documented in [docs/exe-analysis.md](docs/exe-analysis.md).
 
@@ -180,10 +193,11 @@ The DLL is `build\Release\SC4RadioStation.dll`.
 
 **Dialog**
 
-`SC4RadioStation.dat` is in the repository. After changing the layout in `tools/make_ui.py`, rebuild it with
-Python 3:
+`SC4RadioStation.dat` is in the repository. After changing the layouts in `tools/make_ui.py` or the icon in
+`tools/make_icon.py`, rebuild it with Python 3 (the icon needs [Pillow](https://pypi.org/project/pillow/)):
 
 ```sh
+python tools/make_icon.py
 python tools/make_ui.py
 python tools/build_dat.py
 ```
@@ -236,7 +250,8 @@ Dependabot proposes updates of the actions to `master` once a month.
 | A folder is missing from the list | It needs a `.id` file, or a `Music` subfolder with `AutoCreateIdFiles=true`. Check the log for `Cannot create` (the game folder may be read-only). |
 | Two folders select the same station | Their `.id` files start with the same 4 characters: rename one. |
 | `Radio` does nothing | Type the command in the Ctrl+X box, without extra characters before it. |
-| `Radio` shows a plain list instead of the dialog | `SC4RadioStation.dat` is missing from the top level of `Plugins`. |
+| `Radio` shows a plain list instead of the dialog, or no radio button | `SC4RadioStation.dat` is missing from the top level of `Plugins`. |
+| The radio button covers something | Move it with `IconX` / `IconY`, or hide it with `ShowIcon=false`. |
 | The volume controls are greyed out | The log says why (`Volume controls disabled`); the station controls still work. |
 | No music at all | Music must be on in the game's audio options, and the station's `Music` folder must contain supported files. |
 
