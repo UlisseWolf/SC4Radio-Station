@@ -20,7 +20,6 @@ void Settings::Load(const std::string& iniPath)
 	station = buf;
 	if (_stricmp(station.c_str(), "auto") == 0) station.clear();
 	rememberStation = ReadBool("RememberStation", true, iniPath);
-	autoCreateIdFiles = ReadBool("AutoCreateIdFiles", true, iniPath);
 	iconVisible = ReadBool("ShowIcon", true, iniPath);
 	iconX = static_cast<int>(GetPrivateProfileIntA(kSection, "IconX", -8, iniPath.c_str()));
 	iconY = static_cast<int>(GetPrivateProfileIntA(kSection, "IconY", 8, iniPath.c_str()));

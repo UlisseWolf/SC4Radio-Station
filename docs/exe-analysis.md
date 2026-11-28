@@ -110,3 +110,14 @@ pointer. It checks the first bytes of `0x4F2230` and `0x4F22C0` before using the
 - The plugin's button is UI `0x96A006B0 / 0x5AD10C70` (container `0x5AD10C70`, button `0x5AD10C71`) with image
   `0x856DDBAC / 0x46A006B0 / 0x5AD10C72`, created as a child of `cISC4App::GetMainWindow()` and pulled to the front
   after each region or city init.
+
+## Custom stations (`085-radio-stations`)
+
+- The loader `0x8D49F8` builds `<radio dir>` + `[0xB16048]` (`"Stations\"`) as the folder to scan; for each station
+  `+0x70` = scanned folder + subfolder + `\`, music folder `+0x84` = `+0x70` + `[0xB1604C]` (`"Music\"`), DJ `+0xA0`
+  = `+0x70` + `"DJ\"`, then Jingle and Commercials. `[0xB16048]` and `[0xB1604C]` are read only by the loader.
+- `AddStation` (slot 19, `0x8D38E5`) refuses duplicates, calls the station's `SetRadio` (slot 6) and keeps the
+  caller's reference; `RemoveAllStations(true)` (slot 22, `0x8D3733`) releases every station.
+- The plugin AddRefs the game's stations, sets the radio directory (slot 29) to `085-radio-stations`, points the two
+  globals at `""`, runs the loader, restores globals and directory, then rebuilds the list as game stations followed
+  by the custom ones (AddStation takes over the extra references) and reselects the current station.

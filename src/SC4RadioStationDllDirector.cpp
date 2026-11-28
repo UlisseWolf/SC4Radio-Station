@@ -30,6 +30,7 @@
 #include "GZServPtrs.h"
 
 #include <windows.h>
+#include <shlobj.h>
 #include <string>
 
 namespace
@@ -67,6 +68,21 @@ namespace
 		GetModuleFileNameA(nullptr, path, MAX_PATH);
 		std::string s(path);
 		return s.substr(0, s.find_last_of("\\/") + 1);
+	}
+
+	// <user>\Documents\SimCity 4\Plugins\ (or the -UserDir location)
+	std::string UserPluginDirectory()
+	{
+		cISC4AppPtr app;
+		cRZBaseString path;
+		if (app && app->GetUserPluginDirectory(path) && path.Strlen() > 0) {
+			std::string dir(path.ToChar(), path.Strlen());
+			if (dir.back() != '\\' && dir.back() != '/') dir += '\\';
+			return dir;
+		}
+		char docs[MAX_PATH] = {};
+		SHGetFolderPathA(nullptr, CSIDL_PERSONAL, nullptr, 0, docs);
+		return std::string(docs) + "\\SimCity 4\\Plugins\\";
 	}
 
 	void ShowMessage(const std::string& text, UINT icon = MB_ICONINFORMATION)
@@ -117,8 +133,11 @@ public:
 		if (radioDir.empty()) radioDir = ExeDirectory() + "Radio\\";
 		Logger::Write("Radio directory: %s", radioDir.c_str());
 
-		if (StationCatalog::Scan(radioDir, settings.autoCreateIdFiles) > 0) {
-			Logger::Write(RadioHook::ReloadStations() ? "Stations reloaded" : "Station reload failed");
+		const std::string customDir = UserPluginDirectory() + StationCatalog::kCustomFolderName + "\\";
+		const int customCount = StationCatalog::Scan(radioDir, customDir);
+		if (customCount > 0) {
+			const int loaded = RadioHook::LoadStationsFrom(customDir);
+			Logger::Write("Custom stations in %s: %d found, %d loaded", customDir.c_str(), customCount, loaded);
 		}
 
 		if (!RadioHook::InstallHook()) {

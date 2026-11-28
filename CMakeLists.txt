@@ -31,6 +31,7 @@ add_library(SC4RadioStation SHARED
 )
 
 target_include_directories(SC4RadioStation PRIVATE ${GZCOM_DIR}/include)
+target_link_libraries(SC4RadioStation PRIVATE shell32)
 target_compile_definitions(SC4RadioStation PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX _CRT_SECURE_NO_WARNINGS)
 
 if (MSVC)

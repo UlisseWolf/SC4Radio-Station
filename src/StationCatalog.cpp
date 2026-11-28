@@ -58,6 +58,30 @@ namespace
 		return name;
 	}
 
+	std::vector<std::string> SubFolders(const std::string& dir)
+	{
+		std::vector<std::string> out;
+		WIN32_FIND_DATAA fd;
+		HANDLE h = FindFirstFileA((dir + "*").c_str(), &fd);
+		if (h == INVALID_HANDLE_VALUE) return out;
+		do {
+			if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && std::strcmp(fd.cFileName, ".") && std::strcmp(fd.cFileName, "..")) {
+				out.push_back(fd.cFileName);
+			}
+		} while (FindNextFileA(h, &fd));
+		FindClose(h);
+		return out;
+	}
+
+	// The audio types the game's radio plays (0xB16064).
+	bool HasAudio(const std::string& dir)
+	{
+		for (const char* pattern : { "*.mp3", "*.wav", "*.xa", "*.m3u", "*.pls" }) {
+			if (!FirstMatch(dir + pattern).empty()) return true;
+		}
+		return false;
+	}
+
 	// Same rule as the game: the first 4 characters of the .id file name.
 	bool KeyMatches(const std::string& idName, const RadioHook::StationKey& key)
 	{
@@ -91,62 +115,69 @@ std::string StationInfo::DisplayName() const
 	return k;
 }
 
-int StationCatalog::Scan(const std::string& radioDir, bool createMissingIds)
+int StationCatalog::Scan(const std::string& gameRadioDir, const std::string& customDir)
 {
 	g_folders.clear();
-	const std::string stationsDir = WithSlash(radioDir) + "Stations\\";
-
-	std::vector<std::string> folders;
-	WIN32_FIND_DATAA fd;
-	HANDLE h = FindFirstFileA((stationsDir + "*").c_str(), &fd);
-	if (h == INVALID_HANDLE_VALUE) {
-		Logger::Write("Stations folder not found: %s", stationsDir.c_str());
-		return 0;
-	}
-	do {
-		if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && std::strcmp(fd.cFileName, ".") && std::strcmp(fd.cFileName, "..")) {
-			folders.push_back(fd.cFileName);
-		}
-	} while (FindNextFileA(h, &fd));
-	FindClose(h);
-
 	std::set<std::string> usedKeys;
-	for (const std::string& folder : folders) {
-		std::string id = FirstMatch(stationsDir + folder + "\\*.id");
-		if (!id.empty()) {
-			id = id.substr(0, id.size() - 3);
-			usedKeys.insert(Lower(id.substr(0, 4)));
-		}
+
+	// The game's stations: read only, the game loads them itself.
+	const std::string gameStations = WithSlash(gameRadioDir) + "Stations\\";
+	for (const std::string& folder : SubFolders(gameStations)) {
+		std::string id = FirstMatch(gameStations + folder + "\\*.id");
+		if (id.empty()) continue;
+		id = id.substr(0, id.size() - 3);
+		usedKeys.insert(Lower(id.substr(0, 4)));
 		g_folders.push_back({ folder, id });
 	}
 
-	int created = 0;
-	for (FolderEntry& e : g_folders) {
-		if (!e.idName.empty()) continue;
-		if (!createMissingIds || !DirExists(stationsDir + e.folder + "\\Music")) {
-			Logger::Write("Folder '%s' has no .id file: ignored by the game", e.folder.c_str());
-			continue;
-		}
-		std::string key = MakeUniqueKey(e.folder, usedKeys);
-		std::string path = stationsDir + e.folder + "\\" + key + ".id";
-		HANDLE f = CreateFileA(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
-		if (f == INVALID_HANDLE_VALUE) {
-			Logger::Write("Cannot create %s (error %lu)", path.c_str(), GetLastError());
-			continue;
-		}
-		CloseHandle(f);
-		usedKeys.insert(key);
-		e.idName = key;
-		++created;
-		Logger::Write("Created %s for new station '%s'", path.c_str(), e.folder.c_str());
+	// Custom stations: <Plugins>\085-radio-stations\<station>\*.mp3
+	const std::string custom = WithSlash(customDir);
+	if (!DirExists(custom)) {
+		if (CreateDirectoryA(custom.c_str(), nullptr)) Logger::Write("Created %s for custom stations", custom.c_str());
+		return 0;
 	}
 
-	for (const FolderEntry& e : g_folders) {
-		if (!e.idName.empty() && e.idName.size() < 4) {
-			Logger::Write("Warning: '%s\\%s.id' is shorter than 4 characters; use a 4-character name", e.folder.c_str(), e.idName.c_str());
+	int count = 0;
+	for (const std::string& folder : SubFolders(custom)) {
+		const std::string stationDir = custom + folder + "\\";
+		if (!HasAudio(stationDir)) {
+			if (DirExists(stationDir + "Music") && HasAudio(stationDir + "Music\\")) {
+				Logger::Write("Station '%s': move the audio files from Music\\ up into the station folder", folder.c_str());
+			}
+			else {
+				Logger::Write("Folder '%s' has no audio files: ignored", folder.c_str());
+			}
+			continue;
 		}
+
+		// The game names a station after the first 4 characters of its .id
+		// file, so every custom station needs one with a unique name.
+		std::string id = FirstMatch(stationDir + "*.id");
+		if (!id.empty()) id = id.substr(0, id.size() - 3);
+		if (id.size() != 4 || usedKeys.count(Lower(id))) {
+			const std::string key = MakeUniqueKey(folder, usedKeys);
+			const std::string newPath = stationDir + key + ".id";
+			bool ok;
+			if (id.empty()) {
+				HANDLE f = CreateFileA(newPath.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_HIDDEN, nullptr);
+				ok = f != INVALID_HANDLE_VALUE;
+				if (ok) CloseHandle(f);
+			}
+			else {
+				ok = MoveFileA((stationDir + id + ".id").c_str(), newPath.c_str()) != 0;
+			}
+			if (!ok) {
+				Logger::Write("Station '%s': cannot write %s (error %lu)", folder.c_str(), newPath.c_str(), GetLastError());
+				continue;
+			}
+			SetFileAttributesA(newPath.c_str(), FILE_ATTRIBUTE_HIDDEN);
+			id = key;
+		}
+		usedKeys.insert(Lower(id));
+		g_folders.push_back({ folder, id });
+		++count;
 	}
-	return created;
+	return count;
 }
 
 std::vector<StationInfo> StationCatalog::List()

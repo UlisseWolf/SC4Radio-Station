@@ -50,4 +50,9 @@ namespace RadioHook
 	// Re-runs the game's station loader (RemoveAllStations + rescan of
 	// <radio>\Stations\*). Only safe before a city/region is playing music.
 	bool ReloadStations();
+
+	// Adds the stations in <dir>\<station>\ (audio files directly in the
+	// station folder, a *.id file for the name) after the game's own stations,
+	// using the game's loader. Returns the number of stations added.
+	int LoadStationsFrom(const std::string& dir);
 }

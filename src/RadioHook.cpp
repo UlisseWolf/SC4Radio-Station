@@ -3,8 +3,10 @@
 #include "RadioHook.h"
 #include "Logger.h"
 #include "cIGZFrameWork.h"
+#include "cRZBaseString.h"
 #include <windows.h>
 #include <cstring>
+#include <vector>
 
 namespace
 {
@@ -27,6 +29,9 @@ namespace
 		kSlotSetStationByName = 13,     // bool (const char* name4, intptr_t* fade) -> calls slot 14
 		kSlotSetStationByIndex = 14,    // bool (uint32_t index)
 		kSlotGetStationCount = 17,      // int32_t ()
+		kSlotAddStation = 19,           // bool (cIGZRadioStation*) - takes over the caller's reference
+		kSlotRemoveAllStations = 22,    // bool (bool release)
+		kSlotSetRadioDirectory = 29,    // bool (cIGZString const&)
 	};
 
 	// Original function addresses expected in those slots (build check).
@@ -38,7 +43,19 @@ namespace
 		{ kSlotSetStationByName,     0x008D490B },
 		{ kSlotSetStationByIndex,    0x008D3066 },
 		{ kSlotGetStationCount,      0x008D30C7 },
+		{ kSlotAddStation,           0x008D38E5 },
+		{ kSlotRemoveAllStations,    0x008D3733 },
+		{ kSlotSetRadioDirectory,    0x008D3673 },
 	};
+
+	// Path parts used only by the station loader (0x8D49F8): it scans
+	// <radio dir> + "Stations\" and reads each station's music from
+	// <station dir> + "Music\". Pointing them at "" makes it scan <radio dir>
+	// itself and read the music from the station folder.
+	constexpr uintptr_t kStationsSubdirPtr = 0x00B16048;
+	constexpr uintptr_t kStationsSubdirStr = 0x00ACC1C8; // "Stations\"
+	constexpr uintptr_t kMusicSubdirPtr = 0x00B1604C;
+	constexpr uintptr_t kMusicSubdirStr = 0x00ACC1C0;    // "Music\"
 
 	constexpr uint32_t kServiceSlotLoadStations = 16; // 0x8D49F8, bool ()
 	constexpr uintptr_t kLoadStationsAddr = 0x008D49F8;
@@ -58,6 +75,13 @@ namespace
 	typedef bool(__fastcall* PlayNextSongFn)(void* self, void* edx, bool b);
 	typedef bool(__fastcall* LoadStationsFn)(void* self, void* edx);
 	typedef void(__fastcall* GetName4Fn)(void* self, void* edx, char* out4);
+	typedef bool(__fastcall* AddStationFn)(void* self, void* edx, void* station);
+	typedef bool(__fastcall* RemoveAllStationsFn)(void* self, void* edx, bool release);
+	typedef bool(__fastcall* SetRadioDirectoryFn)(void* self, void* edx, const cIGZString& dir);
+	typedef uint32_t(__fastcall* RefCountFn)(void* self, void* edx);
+
+	// cIGZUnknown::AddRef / Release of a station (vtable slots 1 and 2).
+	void StationAddRef(void* station) { reinterpret_cast<RefCountFn>((*reinterpret_cast<uintptr_t**>(station))[1])(station, nullptr); }
 
 	void* g_radio = nullptr; // cIGZRadio sub-object
 	bool g_ready = false;
@@ -246,4 +270,65 @@ bool RadioHook::ReloadStations()
 	uintptr_t* serviceVt = *reinterpret_cast<uintptr_t**>(service);
 	if (serviceVt[kServiceSlotLoadStations] != kLoadStationsAddr) return false;
 	return reinterpret_cast<LoadStationsFn>(kLoadStationsAddr)(service, nullptr);
+}
+
+int RadioHook::LoadStationsFrom(const std::string& rawDir)
+{
+	if (!g_ready || rawDir.empty()) return 0;
+	if (*reinterpret_cast<uintptr_t*>(kStationsSubdirPtr) != kStationsSubdirStr ||
+		*reinterpret_cast<uintptr_t*>(kMusicSubdirPtr) != kMusicSubdirStr) {
+		Logger::Write("Custom stations disabled: unexpected station loader data");
+		return 0;
+	}
+
+	std::string dir = rawDir;
+	if (dir.back() != '\\' && dir.back() != '/') dir += '\\';
+
+	// The game's own stations, normally loaded already by the radio's Init.
+	if (GetStationCount() == 0) ReloadStations();
+	std::vector<void*> gameStations;
+	for (uint32_t i = 0; i < GetStationCount(); ++i) {
+		void* station = Slot<GetStationByIndexFn>(kSlotGetStationByIndex)(g_radio, nullptr, i);
+		if (station) {
+			StationAddRef(station); // survives the loader's RemoveAllStations(true)
+			gameStations.push_back(station);
+		}
+	}
+	void* current = nullptr;
+	uint32_t currentIndex;
+	if (GetCurrentStation(currentIndex) && currentIndex < gameStations.size()) current = gameStations[currentIndex];
+
+	// Run the loader on <dir> with the two path parts emptied.
+	const std::string gameDir = GetRadioDirectory();
+	static const char kEmpty[] = "";
+	auto setDir = Slot<SetRadioDirectoryFn>(kSlotSetRadioDirectory);
+	setDir(g_radio, nullptr, cRZBaseString(dir.c_str()));
+	*reinterpret_cast<const char**>(kStationsSubdirPtr) = kEmpty;
+	*reinterpret_cast<const char**>(kMusicSubdirPtr) = kEmpty;
+	ReloadStations();
+	*reinterpret_cast<uintptr_t*>(kStationsSubdirPtr) = kStationsSubdirStr;
+	*reinterpret_cast<uintptr_t*>(kMusicSubdirPtr) = kMusicSubdirStr;
+	setDir(g_radio, nullptr, cRZBaseString(gameDir.c_str()));
+
+	std::vector<void*> customStations;
+	for (uint32_t i = 0; i < GetStationCount(); ++i) {
+		void* station = Slot<GetStationByIndexFn>(kSlotGetStationByIndex)(g_radio, nullptr, i);
+		if (station) {
+			StationAddRef(station);
+			customStations.push_back(station);
+		}
+	}
+
+	// Game stations first, then the custom ones. AddStation takes over our references.
+	Slot<RemoveAllStationsFn>(kSlotRemoveAllStations)(g_radio, nullptr, true);
+	auto add = Slot<AddStationFn>(kSlotAddStation);
+	for (void* station : gameStations) add(g_radio, nullptr, station);
+	for (void* station : customStations) add(g_radio, nullptr, station);
+
+	if (current) {
+		for (uint32_t i = 0; i < gameStations.size(); ++i) {
+			if (gameStations[i] == current) SwitchToStation(i);
+		}
+	}
+	return static_cast<int>(customStations.size());
 }

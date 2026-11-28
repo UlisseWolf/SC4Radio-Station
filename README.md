@@ -41,8 +41,8 @@ plugin is built on the [gzcom-dll](https://github.com/SC4SDK/gzcom-dll) SDK.
 
 - **Lock a station.** The station you choose keeps playing in the region view and in every city; the game's automatic
   switching is redirected to it.
-- **Custom stations.** Every folder in `Radio\Stations` is a station. A new folder with a `Music` subfolder becomes a
-  station at the next start: the plugin creates the `.id` file the game needs.
+- **Custom stations without configuration.** A folder of MP3 files in `Plugins\085-radio-stations` is a station,
+  named after the folder. No `.ini`, `.id` or DAT file to write.
 - **Radio button.** A radio icon over the game window, in the region view and in cities, opens the dialog with one
   click; position and visibility are set in the INI.
 - **In-game dialog.** A *Radio Station* window in the game's own style: pick a station, previous / next / skip song,
@@ -50,7 +50,7 @@ plugin is built on the [gzcom-dll](https://github.com/SC4SDK/gzcom-dll) SDK.
 - **Quick controls.** Pick, cycle and skip straight from the cheat box (Ctrl+X).
 - **Remembers your choice.** The station is saved in `SC4RadioStation.ini` and locked again at the next start.
 - **Safe.** It patches one entry of the radio's function table, checks the game build first and stays off (with a
-  line in the log) on any version other than 1.1.641. No game file is modified apart from the `.id` files it creates.
+  line in the log) on any version other than 1.1.641. No file of the game folder is modified.
 
 ## Requirements
 
@@ -102,27 +102,33 @@ The game pauses while the dialog is open, as with its other dialogs.
 
 ## Adding a station
 
-Stations are the folders in `<SimCity 4 folder>\Radio\Stations`:
+Custom stations live in the **`085-radio-stations`** folder of your Plugins folder
+(`Documents\SimCity 4\Plugins\085-radio-stations`; the plugin creates it at the first start). Each subfolder is a
+station:
 
 ```
-Radio\Stations\
-├── Region\              game station, id "krgn"
-├── Mayor\               game station, id "kmay"
-└── Jazz\                your station
-    ├── jazz.id          empty file: its name is the station id
-    └── Music\
-        ├── track01.mp3
-        └── track02.mp3
+Plugins\085-radio-stations\
+├── Jazz FM\             the folder name is the station name
+│   ├── track01.mp3
+│   └── track02.mp3
+└── Rock City\
+    ├── track01.mp3
+    ├── DJ\              optional, like the game's stations
+    ├── Jingle\          optional
+    └── Commercials\     optional
 ```
 
-- The game plays `.mp3`, `.wav` and `.xa` files and `.m3u` / `.pls` playlists.
-- The game loads a folder only if it contains a `.id` file. With `AutoCreateIdFiles=true` (default) the plugin
-  creates one at startup for every folder that has a `Music` subfolder, with an id made from the folder name.
-- The game uses only the **first 4 characters** of the `.id` file name, so give each station a different 4-character
-  name.
-- Like the original stations, a folder can also contain `DJ`, `Jingle` and `Commercials` subfolders.
-- The track check boxes of the game's audio options cover only the Region and Mayor stations; a custom station plays
-  every file in its `Music` folder.
+- Put the audio files **directly in the station folder**. The game plays `.mp3`, `.wav` and `.xa` files and `.m3u` /
+  `.pls` playlists.
+- Restart the game to load new stations.
+- Nothing else is needed. The game identifies stations by a 4-character name read from a `.id` file, so the plugin
+  writes a hidden one in each station folder (and renames it if two stations would clash). You never edit it.
+- The number 085 follows the [sc4pac](https://memo33.github.io/sc4pac/) convention: odd-numbered folders are for
+  files installed by hand and are never touched by sc4pac.
+- The game's own stations (`Region`, `Mayor` in `<SimCity 4 folder>\Radio\Stations`) keep working as before. The
+  track check boxes of the game's audio options cover only those two; a custom station plays every file in its folder.
+
+To share a station, zip its folder: whoever receives it extracts it into `085-radio-stations`.
 
 ## Configuration
 
@@ -132,7 +138,6 @@ Radio\Stations\
 [RadioStation]
 Station=auto
 RememberStation=true
-AutoCreateIdFiles=true
 ShowIcon=true
 IconX=-8
 IconY=8
@@ -141,8 +146,7 @@ IconY=8
 | Key | Default | Description |
 |---|---|---|
 | `Station` | `auto` | Station locked at startup: folder name or 4-character id; `auto` keeps the game's behaviour. |
-| `RememberStation` | `true` | Saves the station chosen with the cheats to `Station`. |
-| `AutoCreateIdFiles` | `true` | Creates the missing `.id` files of station folders that have a `Music` subfolder. |
+| `RememberStation` | `true` | Saves the station chosen in the dialog or with the cheats to `Station`. |
 | `ShowIcon` | `true` | Shows the radio button over the game window. |
 | `IconX`, `IconY` | `-8`, `8` | Button position in pixels from the left / top edge of the game window; a negative value is measured from the right / bottom edge. |
 
@@ -162,6 +166,10 @@ dialog is a UI script (`ui/RadioStation.ui`) built from the attributes of the ga
 into `SC4RadioStation.dat`. The radio button is a second script (`ui/RadioIcon.ui`) created as a child of the game's
 main window after every `PostRegionInit` / `PostCityInit` message and brought to the front; its image is a
 4-frame strip (disabled, normal, pressed, highlighted) like the game's toolbar icons.
+
+Custom stations are loaded with the game's own station loader: the plugin points the radio at
+`085-radio-stations`, empties the loader's `Stations\` and `Music\` path parts so that it scans that folder and
+reads the music from each station folder, then puts the game's stations back in front of the new ones.
 
 The addresses and the analysis of the executable are documented in [docs/exe-analysis.md](docs/exe-analysis.md).
 
@@ -247,8 +255,7 @@ Dependabot proposes updates of the actions to `master` once a month.
 |---|---|
 | No `SC4RadioStation.log` | The DLL must be at the top level of `Plugins`, not in a subfolder. |
 | `Unsupported game build` in the log | Only version 1.1.641 is supported. |
-| A folder is missing from the list | It needs a `.id` file, or a `Music` subfolder with `AutoCreateIdFiles=true`. Check the log for `Cannot create` (the game folder may be read-only). |
-| Two folders select the same station | Their `.id` files start with the same 4 characters: rename one. |
+| A station is missing from the list | It must be a subfolder of `Plugins\085-radio-stations` with audio files directly inside (not in a `Music` subfolder); the log says why a folder was skipped. Restart the game after adding it. |
 | `Radio` does nothing | Type the command in the Ctrl+X box, without extra characters before it. |
 | `Radio` shows a plain list instead of the dialog, or no radio button | `SC4RadioStation.dat` is missing from the top level of `Plugins`. |
 | The radio button covers something | Move it with `IconX` / `IconY`, or hide it with `ShowIcon=false`. |

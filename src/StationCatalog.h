@@ -1,5 +1,6 @@
-// SC4Radio-Station - maps the game's 4-character station names to the
-// folders in <SC4>\Radio\Stations\ so the player can pick stations by name.
+// SC4Radio-Station - maps the game's 4-character station names to folders:
+// the game's own stations in <SC4>\Radio\Stations\ and the custom stations
+// in <Plugins>\085-radio-stations\.
 #pragma once
 #include "RadioHook.h"
 #include <string>
@@ -9,21 +10,25 @@ struct StationInfo
 {
 	uint32_t index;          // index in the game's radio
 	RadioHook::StationKey key;
-	std::string folder;      // folder name in Radio\Stations ("" if unknown)
+	std::string folder;      // folder name ("" if unknown)
 	std::string DisplayName() const;
 };
 
 namespace StationCatalog
 {
-	// Scans <radioDir>\Stations\*. With createMissingIds, every folder that has
-	// a Music\ subfolder but no *.id file gets one, so that the game loads it
-	// as a station. Returns the number of .id files created.
-	int Scan(const std::string& radioDir, bool createMissingIds);
+	// Folder of the custom stations, inside the user's Plugins folder.
+	constexpr const char* kCustomFolderName = "085-radio-stations";
+
+	// Reads the folder names of the game's stations (<gameRadioDir>\Stations\*)
+	// and prepares the custom stations: every subfolder of customDir with audio
+	// files in it gets a hidden 4-character .id file (created, or renamed when
+	// it clashes with another station). Returns the number of custom stations.
+	int Scan(const std::string& gameRadioDir, const std::string& customDir);
 
 	// Stations currently loaded by the game, in radio order.
 	std::vector<StationInfo> List();
 
-	// Accepts a 1-based number from List(), a 4-character station name or a
-	// folder name (case-insensitive).
+	// Accepts a 1-based number from List(), a folder name or a 4-character id
+	// (case-insensitive).
 	bool Resolve(const std::string& text, StationInfo& out);
 }

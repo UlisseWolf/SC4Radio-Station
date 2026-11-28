@@ -15,9 +15,9 @@ First version. Not yet tested in game.
 - Volumes through the game's audio preferences and apply function, with the ranges of its audio tuning.
 - Cheats: `Radio` (dialog), `Radio <station>` (by number, folder name or 4-character id), `Radio auto`,
   `RadioNext`, `RadioPrev`, `RadioSkip`.
-- Custom stations from folders in `Radio\Stations`: the missing `.id` files are created at startup
-  (`AutoCreateIdFiles`).
-- `SC4RadioStation.ini` with `Station`, `RememberStation` and `AutoCreateIdFiles`; `SC4RadioStation.log` next to the
+- Custom stations from `Plugins\085-radio-stations`: one folder of audio files per station, named after the folder,
+  loaded with the game's station loader after the game's own stations; the plugin manages hidden `.id` files.
+- `SC4RadioStation.ini` with `Station` and `RememberStation`; `SC4RadioStation.log` next to the
   DLL.
 - Checks the game build at startup and stays off on any version other than 1.1.641.
 - License: GNU Lesser General Public License, version 2.1.
