@@ -10,6 +10,7 @@
 #include "RadioHook.h"
 #include "Settings.h"
 #include "StationCatalog.h"
+#include "Version.h"
 
 #include "cIGZApp.h"
 #include "cIGZCheatCodeManager.h"
@@ -87,6 +88,7 @@ public:
 		const std::string dir = ModuleDirectory();
 		iniPath = dir + "SC4RadioStation.ini";
 		Logger::Init(dir + "SC4RadioStation.log");
+		Logger::Write("SC4Radio-Station %s", kModVersion);
 		RZGetFrameWork()->AddHook(this);
 		return true;
 	}

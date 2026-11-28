@@ -1,0 +1,19 @@
+# Changelog
+
+All notable changes to SC4Radio-Station are listed here, newest first. Versions follow
+[Semantic Versioning](https://semver.org).
+
+## 0.1.0
+
+First version. Not yet tested in game.
+
+- Lock a radio station: the game's automatic switching between the Region and Mayor stations is redirected to the
+  station you picked, so only its music plays.
+- Cheats: `Radio` (station list), `Radio <station>` (by number, folder name or 4-character id), `Radio auto`,
+  `RadioNext`, `RadioPrev`, `RadioSkip`.
+- Custom stations from folders in `Radio\Stations`: the missing `.id` files are created at startup
+  (`AutoCreateIdFiles`).
+- `SC4RadioStation.ini` with `Station`, `RememberStation` and `AutoCreateIdFiles`; `SC4RadioStation.log` next to the
+  DLL.
+- Checks the game build at startup and stays off on any version other than 1.1.641.
+- License: GNU Lesser General Public License, version 2.1.
