@@ -15,6 +15,10 @@ First version. Not yet tested in game.
 - Volumes through the game's audio preferences and apply function, with the ranges of its audio tuning.
 - Cheats: `Radio` (dialog), `Radio <station>` (by number, folder name or 4-character id), `Radio auto`,
   `RadioNext`, `RadioPrev`, `RadioSkip`.
+- Song that is playing in the dialog: title and artist from the ID3v2 / ID3v1 tags, or the file name; refreshed
+  every second.
+- Languages: the game's own strings for the texts it already has (Radio Station, Volume, Music, Sound, Accept,
+  Cancel); the plugin's other texts as LTEXT in English and Italian (English group + language ID).
 - Station logos: `logo.png` or the first image in the station folder, fitted into 96 × 96; a logo with the initials
   when there is none. Shown in the dialog with the station that is playing.
 - Custom stations from `Plugins\085-radio-stations`: one folder of audio files per station, named after the folder,

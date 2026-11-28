@@ -5,6 +5,8 @@
 #include "RadioHook.h"
 #include "StationCatalog.h"
 #include "StationLogo.h"
+#include "Localization.h"
+#include "SongInfo.h"
 
 #include "cGZMessage.h"
 #include "cGZPersistResourceKey.h"
@@ -19,6 +21,7 @@
 #include "ScriptedDialogWinProcBase.h"
 
 #include <vector>
+#include <windows.h>
 
 namespace
 {
@@ -41,6 +44,12 @@ namespace
 	constexpr uint32_t kAcceptButton = 0x5AD10C6A;
 	constexpr uint32_t kCancelButton = 0x5AD10C6B;
 	constexpr uint32_t kLogoBitmap = 0x5AD10C6C;
+	constexpr uint32_t kSongText = 0x5AD10C6D;
+	constexpr uint32_t kStationText = 0x5AD10C6E;
+
+	// The song line is refreshed by a Win32 timer: its callback is dispatched
+	// by the game thread's message loop, also while the modal dialog runs.
+	constexpr UINT kSongRefreshMs = 1000;
 
 	// Command codes (cGZMessage type 3, dwData1), as handled by the game's
 	// Audio Options window procedure (0x4F4280). dwData2 = control id, dwData3 = value.
@@ -50,14 +59,29 @@ namespace
 	constexpr uint32_t kCmdSliderChanged = 0x887113A3;
 	constexpr uint32_t kCmdComboSelectionChanged = 0xE8711255;
 
-	constexpr const char* kAutomaticLabel = "Automatic (game default)";
+	class RadioDialogWinProc;
+	RadioDialogWinProc* g_active = nullptr;
+	UINT_PTR g_timer = 0;
+	void CALLBACK OnSongTimer(HWND, UINT, UINT_PTR, DWORD);
 
 	class RadioDialogWinProc : public ScriptedDialogWinProcBase
 	{
+	public:
+		void RefreshSong()
+		{
+			std::string path;
+			if (!RadioHook::GetCurrentSong(path)) path.clear();
+			if (songShown && path == shownSong) return;
+			shownSong = path;
+			songShown = true;
+			SetText(kSongText, path.empty() ? Localization::Get(Localization::Text::NoSong) : SongInfo::Describe(path));
+		}
+
 	protected:
 		void OnAttach() override
 		{
 			CenterDialogInParentWindow();
+			LocalizeControls();
 
 			hadLock = RadioController::GetLocked(originalLock);
 			audioReady = AudioSettings::Get(originalAudio);
@@ -74,6 +98,19 @@ namespace
 			else {
 				for (uint32_t id : { kMusicCheck, kMusicSlider, kSoundCheck, kSoundSlider }) Enable(id, false);
 			}
+
+			RefreshSong();
+			g_active = this;
+			if (!g_timer) g_timer = SetTimer(nullptr, 0, kSongRefreshMs, OnSongTimer);
+		}
+
+		void OnDetach() override
+		{
+			if (g_timer) {
+				KillTimer(nullptr, g_timer);
+				g_timer = 0;
+			}
+			g_active = nullptr;
 		}
 
 		bool OnCommand(cGZMessage& msg) override
@@ -116,7 +153,7 @@ namespace
 			switch (id) {
 			case kPrevButton: RadioController::Cycle(-1); stationChanged = true; SelectLockedInCombo(); ShowNowPlaying(); break;
 			case kNextButton: RadioController::Cycle(+1); stationChanged = true; SelectLockedInCombo(); ShowNowPlaying(); break;
-			case kSkipButton: RadioController::SkipSong(); break;
+			case kSkipButton: RadioController::SkipSong(); break; // the timer shows the new song
 			case kAcceptButton: EndDialog(kAcceptButton); break;
 			case kCancelButton: Restore(); EndDialog(kCancelButton); break;
 			}
@@ -129,9 +166,9 @@ namespace
 			if (!pWin->GetChildAsRecursive(kStationCombo, GZIID_cIGZWinCombo, combo.AsPPVoid())) return;
 
 			combo->RemoveAllStrings();
-			combo->InsertString(cRZBaseString(kAutomaticLabel), 0);
+			combo->InsertString(cRZBaseString(Localization::Get(Localization::Text::Automatic).c_str()), 0);
 			for (size_t i = 0; i < stations.size(); ++i) {
-				combo->InsertString(cRZBaseString(stations[i].DisplayName().c_str()), static_cast<int32_t>(i + 1));
+				combo->InsertString(cRZBaseString(SongInfo::AnsiToUtf8(stations[i].DisplayName()).c_str()), static_cast<int32_t>(i + 1));
 			}
 			SelectLockedInCombo();
 		}
@@ -169,19 +206,19 @@ namespace
 			cRZAutoRefCount<cIGZWinText> text;
 			if (!pWin->GetChildAsRecursive(kNowPlayingText, GZIID_cIGZWinText, text.AsPPVoid())) return;
 
-			std::string caption = "Now playing: ";
+			std::string caption = Localization::Get(Localization::Text::NowPlaying) + " ";
 			uint32_t current;
 			bool found = false;
 			if (RadioHook::GetCurrentStation(current)) {
 				for (const StationInfo& s : stations) {
 					if (s.index == current) {
-						caption += s.DisplayName();
+						caption += SongInfo::AnsiToUtf8(s.DisplayName());
 						StationLogo::Show(pWin, kLogoBitmap, s.key.Str());
 						found = true;
 					}
 				}
 			}
-			if (!found) caption += "-";
+			if (!found) caption += Localization::Get(Localization::Text::NoSong);
 			text->SetCaption(cRZBaseString(caption.c_str()));
 		}
 
@@ -204,6 +241,29 @@ namespace
 				if (hadLock) RadioController::Lock(originalLock);
 				else RadioController::SetAutomatic();
 			}
+		}
+
+		// Texts that the game does not have: the rest comes from the game's
+		// LTEXT through captionres in the script.
+		void LocalizeControls()
+		{
+			using T = Localization::Text;
+			SetText(kStationText, Localization::Get(T::Station));
+			SetButtonCaption(kPrevButton, Localization::Get(T::Previous));
+			SetButtonCaption(kNextButton, Localization::Get(T::Next));
+			SetButtonCaption(kSkipButton, Localization::Get(T::SkipSong));
+		}
+
+		void SetText(uint32_t id, const std::string& utf8)
+		{
+			cRZAutoRefCount<cIGZWinText> text;
+			if (pWin && pWin->GetChildAsRecursive(id, GZIID_cIGZWinText, text.AsPPVoid())) text->SetCaption(cRZBaseString(utf8.c_str()));
+		}
+
+		void SetButtonCaption(uint32_t id, const std::string& utf8)
+		{
+			cRZAutoRefCount<cIGZWinBtn> btn;
+			if (pWin && pWin->GetChildAsRecursive(id, GZIID_cIGZWinBtn, btn.AsPPVoid())) btn->SetCaption(cRZBaseString(utf8.c_str()));
 		}
 
 		// Control helpers
@@ -250,7 +310,14 @@ namespace
 		bool audioReady = false;
 		bool audioChanged = false;
 		bool stationChanged = false;
+		std::string shownSong;
+		bool songShown = false;
 	};
+
+	void CALLBACK OnSongTimer(HWND, UINT, UINT_PTR, DWORD)
+	{
+		if (g_active) g_active->RefreshSong();
+	}
 }
 
 bool RadioDialog::Show()

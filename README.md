@@ -83,7 +83,7 @@ Click the **radio button** in the top-right corner of the game window (region vi
 | Control | Effect |
 |---|---|
 | Station list | *Automatic (game default)* or any station; the choice applies at once. |
-| Logo, Now playing | Logo and name of the station that is playing. |
+| Logo, Now playing | Logo and name of the station that is playing, and the song: title and artist from the MP3's tags, or the file name. Updated every second. |
 | Previous / Next | Locks the previous / next station. |
 | Skip Song | Next song of the current station. |
 | Music, Sound Effects | On/off and volume, the same settings as the game's Audio Options. |
@@ -135,6 +135,24 @@ Plugins\085-radio-stations\
 
 To share a station, zip its folder: whoever receives it extracts it into `085-radio-stations`.
 
+## Languages
+
+The dialog follows the language of the game:
+
+- Texts the game already has (*Radio Station*, *Volume*, *Music*, *Sound*, *Accept*, *Cancel*) come from the game's
+  own strings, so they appear in whatever language SimCity 4 is installed in.
+- The plugin's other texts are LTEXT resources in `SC4RadioStation.dat`, in English and Italian. A translation is
+  stored in the English group plus the game's language ID, the same convention as the game's localized strings;
+  missing translations fall back to English.
+
+To add a language, add its texts to `TEXTS` and its offset to `LANGUAGES` in `tools/build_dat.py`, then rebuild the
+DAT. Language IDs: 1 English, 2 UK English, 3 French, 4 German, 5 Italian, 6 Spanish, 7 Dutch, 8 Danish, 9 Swedish,
+10 Norwegian, 11 Finnish, 13 Russian, 14 Portuguese, 15 Japanese, 16 Polish, 17 Simplified Chinese, 18 Traditional
+Chinese, 19 Thai, 20 Korean.
+
+Station names, song titles and artists are shown as they are: folder names in the Windows code page, tags in their
+own encoding, all converted to UTF-8 for the game's UI.
+
 ## Configuration
 
 `SC4RadioStation.ini`, next to the DLL:
@@ -175,6 +193,9 @@ main window after every `PostRegionInit` / `PostCityInit` message and brought to
 Custom stations are loaded with the game's own station loader: the plugin points the radio at
 `085-radio-stations`, empties the loader's `Stations\` and `Music\` path parts so that it scans that folder and
 reads the music from each station folder, then puts the game's stations back in front of the new ones.
+
+The song line reads the file the radio is playing from the radio itself and the title and artist from the file's
+ID3v2 or ID3v1 tags, refreshed by a one-second Windows timer while the dialog is open.
 
 A GZWinBMP window shows its image without scaling, so the plugin fits each logo into 96 × 96 with Windows Imaging
 Component, saves it as a PNG in `%TEMP%\SC4RadioStation`, loads it with the game's Gimex image loader (the same call

@@ -46,6 +46,7 @@ namespace
 		{ kSlotAddStation,           0x008D38E5 },
 		{ kSlotRemoveAllStations,    0x008D3733 },
 		{ kSlotSetRadioDirectory,    0x008D3673 },
+		{ 32,                        0x008D5092 }, // GetCurrentSong: layout below
 	};
 
 	// Path parts used only by the station loader (0x8D49F8): it scans
@@ -66,6 +67,15 @@ namespace
 	// of the cIGZRadio sub-object (see GetRadioDirectory, 0x8D36D3).
 	constexpr uint32_t kRadioDirBegin = 0x38;
 	constexpr uint32_t kRadioDirEnd = 0x3C;
+
+	// The current song (set by SetCurrentSong, slot 33, from 0x8D3132 when a
+	// file starts) is a cRZString at +0x58: char range [begin, end) at
+	// +0x5C/+0x60; GetCurrentSong (slot 32, 0x8D5092) returns it only while the
+	// byte at +0x6C is set. Slot 32 copies with a non-virtual cRZString
+	// assignment (0x424380), so it must not get one of our strings: read it here.
+	constexpr uint32_t kSongBegin = 0x5C;
+	constexpr uint32_t kSongEnd = 0x60;
+	constexpr uint32_t kSongPlaying = 0x6C;
 
 	// __thiscall emulated with __fastcall + dummy EDX: identical on MSVC and GCC.
 	typedef bool(__fastcall* SetStationByIndexFn)(void* self, void* edx, uint32_t index);
@@ -252,6 +262,18 @@ bool RadioHook::PlayNextSong()
 {
 	if (!g_ready) return false;
 	return Slot<PlayNextSongFn>(kSlotPlayNextSong)(g_radio, nullptr, true);
+}
+
+bool RadioHook::GetCurrentSong(std::string& path)
+{
+	if (!g_ready) return false;
+	const char* base = static_cast<char*>(g_radio);
+	if (*reinterpret_cast<const uint8_t*>(base + kSongPlaying) == 0) return false;
+	const char* begin = *reinterpret_cast<const char* const*>(base + kSongBegin);
+	const char* end = *reinterpret_cast<const char* const*>(base + kSongEnd);
+	if (!begin || end <= begin || end - begin > 1024) return false;
+	path.assign(begin, end);
+	return true;
 }
 
 std::string RadioHook::GetRadioDirectory()

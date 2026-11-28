@@ -43,6 +43,9 @@ namespace RadioHook
 	// Switches immediately (bypasses the lock check).
 	bool SwitchToStation(uint32_t index);
 	bool PlayNextSong();
+	// File of the song the radio is playing, as passed to the sound system
+	// (cIGZRadio::GetCurrentSong). False when nothing is playing.
+	bool GetCurrentSong(std::string& path);
 
 	// Directory the radio scans: <...>\Radio\ (stations are in Stations\ below it).
 	std::string GetRadioDirectory();

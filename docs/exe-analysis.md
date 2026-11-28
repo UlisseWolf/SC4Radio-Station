@@ -137,3 +137,28 @@ pointer. It checks the first bytes of `0x4F2230` and `0x4F22C0` before using the
 - The plugin fits each logo into 96 × 96 on the frame colour (237, 243, 240) with WIC, writes
   `%TEMP%\SC4RadioStation\logo_<id>.png`, loads it with Gimex slot 4 (type 8) and calls slot 4 of the dialog's
   GZWinBMP `0x5AD10C6C`, after checking that the slot holds `0x9BC57E`.
+
+## Languages and LTEXT
+
+- Language IDs (names at `0x9247A0`): 1 English, 2 UK English, 3 French, 4 German, 5 Italian, 6 Spanish, 7 Dutch,
+  8 Danish, 9 Swedish, 10 Norwegian, 11 Finnish, 12 Hebrew, 13 Russian, 14 Portuguese, 15 Japanese, 16 Polish,
+  17 Simplified Chinese, 18 Traditional Chinese, 19 Thai, 20 Korean.
+- The game's localized string loader (`0x603580` → `0x603300`) looks up LTEXT `0x2026960B` in group + language ID
+  (`cIGZLanguageManager::GetCurrentLanguage`, slot 7) and then in the base group.
+- UI scripts: `captionres` (keyword token `0x106`) is read by `0x94C58D` with the base group only, without the
+  language offset. The game's own texts are in `SimCityLocale.DAT` (5963 LTEXT), which every localized install
+  replaces, so `captionres` to them is already in the installed language.
+- Game texts reused by the plugin: Radio Station `{0x0A554AE0, 0x8A5EA69F}`, Volume `{0x6A231EAA, 0x8BF5791D}`,
+  Music `{0x6A231EAA, 0x4A602453}`, Sound `{0x0A554AF5, 0x6A6CD407}`, Accept `{0x0A554AE8, 0xEA6CD8E7}`,
+  Cancel `{0x6A231EAA, 0x6A56B0BB}`.
+
+## Current song
+
+- `0x8D3132` plays a file through the sound object at `object+0x6C` and then calls `SetCurrentSong(path)` (slot 33,
+  `0x8D50AA`), which assigns the cRZString at `iface+0x58`.
+- `GetCurrentSong` (slot 32, `0x8D5092`) copies it only while the byte at `iface+0x6C` is set, with the non-virtual
+  cRZString assignment `0x424380`, which writes the caller's string as a cRZString (`+4` begin, `+8` end): it must
+  not be called with a string of another class. The plugin reads `[iface+0x5C, iface+0x60)` directly instead.
+- Calls that are safe with the plugin's own `cIGZString`: `SetRadioDirectory` (copies with `Strlen` / `Data`,
+  `0x90E20A`), Gimex `LoadFromFile` (`0x40AE00` copies with the same virtuals), `cISC4App::GetUserPluginDirectory`
+  (slot 59, `0x449EA0`, writes with `FromChar`).

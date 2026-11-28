@@ -1,6 +1,7 @@
 #include "RadioIcon.h"
 #include "Logger.h"
 #include "RadioDialog.h"
+#include "Localization.h"
 
 #include "cGZMessage.h"
 #include "cGZPersistResourceKey.h"
@@ -10,6 +11,7 @@
 #include "cIGZWinMgr.h"
 #include "cISC4App.h"
 #include "cRZAutoRefCount.h"
+#include "cRZBaseString.h"
 #include "cRZBaseWinProc.h"
 #include "GZServPtrs.h"
 #include "SC4UI.h"
@@ -66,6 +68,12 @@ namespace
 		}
 		container->SetWinProc(g_winProc);
 		g_container = container;
+
+		// Tooltip in the game's language ("Title|Description", like the toolbar buttons).
+		cRZAutoRefCount<cIGZWinBtn> button;
+		if (container->AsIGZWin()->GetChildAsRecursive(kButtonID, GZIID_cIGZWinBtn, button.AsPPVoid())) {
+			button->SetTipText(cRZBaseString(Localization::Get(Localization::Text::IconTooltip).c_str()));
+		}
 		return true;
 	}
 

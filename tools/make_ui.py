@@ -41,11 +41,16 @@ def header_bmp(r):
             "notify=no transparentbkg=yes edgeimage=yes >" % area(r))
 
 
-def text(r, caption, font="GenBodyMedium", id_=None, color="(63,73,103)", wrapped="no"):
+def res(key):
+    # captionres: the text comes from the game's LTEXT (already in the game's language)
+    return "captionres={%08x,%08x} " % key if key else ""
+
+
+def text(r, caption, font="GenBodyMedium", id_=None, color="(63,73,103)", wrapped="no", key=None):
     idpart = "id=0x%08x " % id_ if id_ else ""
-    return ('<LEGACY clsid=GZWinText iid=IGZWinText %s%s fillcolor=(63,73,103) caption="%s" %s font=%s '
+    return ('<LEGACY clsid=GZWinText iid=IGZWinText %s%s fillcolor=(63,73,103) caption="%s" %s%s font=%s '
             'align=lefttop notify=no wrapped=%s opaque=no forecolor=%s bkgcolor=(63,73,103) gutters=(2,2) '
-            'textoffsets=(0,0) >' % (idpart, area(r), caption, flags(ignore="yes"), font, wrapped, color))
+            'textoffsets=(0,0) >' % (idpart, area(r), caption, res(key), flags(ignore="yes"), font, wrapped, color))
 
 
 def logo_frame(r):
@@ -61,14 +66,14 @@ def logo_bitmap(id_, r):
             "notify=no transparentbkg=no edgeimage=no >" % (id_, area(r), flags(pbuff="yes"), r[2] - r[0], r[3] - r[1]))
 
 
-def button(id_, r, caption):
-    return ('<LEGACY clsid=GZWinBtn iid=IGZWinBtn id=0x%08x %s fillcolor=(204,204,204) caption="%s" %s '
+def button(id_, r, caption, key=None):
+    return ('<LEGACY clsid=GZWinBtn iid=IGZWinBtn id=0x%08x %s fillcolor=(204,204,204) caption="%s" %s%s '
             'image={46a006b0,144161eb} font=GenButton colorfontnormal=(63,73,103) colorfontdisabled=(102,102,102) '
             'colorfonthilited=(63,73,103) colorfontnormalbkg=(0,0,0) colorfontdisabledbkg=(0,0,0) '
             'colorfonthilitedbkg=(0,0,0) toggle=off triggerondown=off showcaption=yes fill=yes autosize=no '
             'wrapcaption=no shiftcaption=yes tips=no tipsdelay=no tipstimeout=no style=standard gutters=(0,0,0,0) '
             'tiptext="" tipoffsets=(0,0) tipflag=0x01000000 align=center btnclicksnd={ca47efd9,4a5c31d7} >'
-            % (id_, area(r), caption, flags(alpha="yes")))
+            % (id_, area(r), caption, res(key), flags(alpha="yes")))
 
 
 def checkbox(id_, r):
@@ -129,6 +134,15 @@ DIALOG, COMBO, PREV, NEXT, SKIP, NOW = 0x5AD10C60, 0x5AD10C61, 0x5AD10C62, 0x5AD
 MUSIC_CHECK, MUSIC_SLIDER, SOUND_CHECK, SOUND_SLIDER = 0x5AD10C66, 0x5AD10C67, 0x5AD10C68, 0x5AD10C69
 ACCEPT, CANCEL, LOGO = 0x5AD10C6A, 0x5AD10C6B, 0x5AD10C6C
 ICON_CONTAINER, ICON_BUTTON, ICON_IMAGE = 0x5AD10C70, 0x5AD10C71, 0x5AD10C72
+SONG, STATION_TEXT = 0x5AD10C6D, 0x5AD10C6E
+
+# Game LTEXT (SimCityLocale.DAT) reused through captionres
+TXT_RADIO_STATION = (0x0A554AE0, 0x8A5EA69F)
+TXT_VOLUME = (0x6A231EAA, 0x8BF5791D)
+TXT_MUSIC = (0x6A231EAA, 0x4A602453)
+TXT_SOUND = (0x0A554AF5, 0x6A6CD407)
+TXT_ACCEPT = (0x0A554AE8, 0xEA6CD8E7)
+TXT_CANCEL = (0x6A231EAA, 0x6A56B0BB)
 
 
 def tree():
@@ -136,35 +150,36 @@ def tree():
         gen(DIALOG, (0, 0, 330, 386)), [
             # Station panel: logo on the left, station list and "now playing" on the right
             panel((5, 18, 319, 222)), [
-                text((15, 22, 295, 46), "Station", font="GenSubHeader"),
+                text((15, 22, 295, 46), "Station", font="GenSubHeader", id_=STATION_TEXT),
                 logo_frame((18, 52, 120, 154)),
                 logo_bitmap(LOGO, (21, 55, 117, 151)),       # 96 x 96 = StationLogo::kSize
-                text((130, 84, 296, 150), "Now playing: -", id_=NOW, wrapped="yes"),
+                text((130, 82, 296, 116), "Now playing: -", id_=NOW, wrapped="yes"),
+                text((130, 118, 296, 154), "-", id_=SONG, wrapped="yes", font="GenBodyLight"),
                 button(PREV, (20, 164, 104, 192), "Previous"),
                 button(NEXT, (114, 164, 198, 192), "Next"),
                 button(SKIP, (208, 164, 294, 192), "Skip Song"),
             ],
             # Volume panel
             panel((5, 226, 319, 340)), [
-                text((15, 14, 295, 38), "Volume", font="GenSubHeader"),
+                text((15, 14, 295, 38), "Volume", font="GenSubHeader", key=TXT_VOLUME),
                 checkbox(MUSIC_CHECK, (24, 46, 42, 68)),
-                text((44, 47, 169, 65), "Music"),
+                text((44, 47, 169, 65), "Music", key=TXT_MUSIC),
                 slider(MUSIC_SLIDER, (172, 48, 302, 66)),
                 checkbox(SOUND_CHECK, (24, 76, 43, 98)),
-                text((44, 78, 169, 96), "Sound Effects"),
+                text((44, 78, 169, 96), "Sound", key=TXT_SOUND),
                 slider(SOUND_SLIDER, (172, 78, 302, 96)),
             ],
             # Title
             header_bmp((16, 6, 311, 34)), [
-                text((0, 0, 295, 28), "Radio Station", font="GenHeader", color="(68,85,102)"),
+                text((0, 0, 295, 28), "Radio Station", font="GenHeader", color="(68,85,102)", key=TXT_RADIO_STATION),
             ],
             # The combo box is a direct child of the dialog (as in the MySim dialog),
             # so its drop-down list is not clipped by a panel.
             combo(COMBO, (135, 70, 301, 90)),
             # Accept / Cancel
             flatrect((9, 348, 321, 378)), [
-                button(ACCEPT, (0, 0, 150, 30), "Accept"),
-                button(CANCEL, (162, 0, 312, 30), "Cancel"),
+                button(ACCEPT, (0, 0, 150, 30), "Accept", key=TXT_ACCEPT),
+                button(CANCEL, (162, 0, 312, 30), "Cancel", key=TXT_CANCEL),
             ],
         ],
     ]
