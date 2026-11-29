@@ -54,6 +54,11 @@ namespace RadioHook
 	// <radio>\Stations\*). Only safe before a city/region is playing music.
 	bool ReloadStations();
 
+	// Song order of every station. Alphabetical: songs are sorted by file name
+	// (case-insensitive, numbers compared by value) and played in that order,
+	// also after the list wraps around. Shuffle: the game's behaviour.
+	bool ApplySongOrder(bool alphabetical);
+
 	// Adds the stations in <dir>\<station>\ (audio files directly in the
 	// station folder, a *.id file for the name) after the game's own stations,
 	// using the game's loader. Returns the number of stations added.

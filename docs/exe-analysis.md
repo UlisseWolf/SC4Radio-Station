@@ -162,3 +162,26 @@ pointer. It checks the first bytes of `0x4F2230` and `0x4F22C0` before using the
 - Calls that are safe with the plugin's own `cIGZString`: `SetRadioDirectory` (copies with `Strlen` / `Data`,
   `0x90E20A`), Gimex `LoadFromFile` (`0x40AE00` copies with the same virtuals), `cISC4App::GetUserPluginDirectory`
   (slot 59, `0x449EA0`, writes with `FromChar`).
+
+## Song order
+
+- Station lists (STLport `std::list<cRZString>`, sentinel pointer at): music `+0x98` (cursor `+0x9C`), DJ `+0xB4`,
+  jingles `+0xD0`, commercials `+0xEC`. Node: `+0` next, `+4` prev, `+8` cRZString (char range `+0x0C`/`+0x10`).
+- Refresh (slot 16, `0x8D3960`) clears the lists and scans Music, DJ, Jingle and Commercials with the pattern
+  `[0xB16064]`; slot 25 (`0x8D5827`) adds the files of each folder.
+- Reorder (slot 17, `0x8D4317`, `(int mode)`) calls SortList (slot 18, `0x8D5EC3`, `(cRZString const* dir,
+  list*, int mode)`) on each non-empty list, then sets each cursor to the first node.
+  - mode 1: `std::sort` (`0x8D5E50`) with a comparator (`0x8D3C67`) that compares `_stat` (`0xA6E307`) modification
+    times of dir + file (`0x918CB1`, type 2), newest first;
+  - other: `random_shuffle` (`0x8D546F`, CRT `rand` `0x9EFB9F`, elements of 0x14 bytes).
+- The mode is `station+0xFC`, set by SetOrderMode (slot 13, `0x8D29FC`); the loader sets it to bit 0 of the radio
+  options (`iface+0x10`, from ReadSettings slot 35), 0 by default → shuffle. Activate (slot 7, `0x8D29D0`) runs
+  Refresh + Reorder(`+0xFC`); the playlist path (slot 26, `0x8D3F3D`) reorders again when it wraps.
+- PlayNext (slot 23, `0x8D4127`, `(int type)`, type 0 = music) moves the cursor to the next node (back to the first
+  after the sentinel) before playing, so after Reorder the second node plays first.
+- The station "format" (`+0x10` vector of segment types: 0 music, 1 DJ, 2 jingle, 3 commercial) is shuffled by
+  slot 19 (`0x8D3485` → `0x8D3442`) and stepped by the tick (slot 5, `0x8D2CFD`) with `rand() % 100` thresholds
+  (75 / 50 / 10 / 10).
+- The plugin (`SongOrder=alphabetical`) replaces slot 18 of the station vtable `0xACC290`: in mode 1 it relinks the
+  nodes sorted by file name (case-insensitive, digits by value) with the last one moved to the front, so playback
+  starts with the first; then it calls SetOrderMode(1) and Reorder(1) on every station.
