@@ -15,7 +15,7 @@ folder of MP3 files.
 The idea comes from [ExtendedRadio](https://github.com/AlphaGaming7780/ExtendedRadio) for Cities: Skylines II. The
 plugin is built on the [gzcom-dll](https://github.com/SC4SDK/gzcom-dll) SDK.
 
-> **Status:** version 1.1.0, tested in game with SimCity 4 Deluxe 1.1.641 (Steam), station packs included. Bug
+> **Status:** version 1.1.1, tested in game with SimCity 4 Deluxe 1.1.641 (Steam), station packs included. Bug
 > reports are welcome.
 >
 > **New to custom stations?** Read the manual [Creating a Radio Station](docs/Creating-a-Radio-Station.pdf) (PDF).
@@ -79,7 +79,7 @@ plugin is built on the [gzcom-dll](https://github.com/SC4SDK/gzcom-dll) SDK.
    button.
 3. Start the game. `SC4RadioStation.log` appears next to the DLL and lists the stations it found:
    ```
-   SC4Radio-Station 1.1.0
+   SC4Radio-Station 1.1.1
    Station packs (.sc4radio): enabled
    Radio directory: C:\...\SimCity 4 Deluxe Edition\Radio\
    Station 1: 'Mayor' (id kmay)
@@ -211,7 +211,7 @@ The dialog follows the language of the game:
 
 - Texts the game already has (*Radio Station*, *Volume*, *Music*, *Sound*, *Accept*, *Cancel*) come from the game's
   own strings, so they appear in whatever language SimCity 4 is installed in.
-- The plugin's other texts are LTEXT resources in `SC4RadioStation.dat`, in English and Italian. A translation is
+- The plugin's other texts are LTEXT resources in `SC4RadioStation.dat`, in every language of the game: English, French, German, Italian, Spanish, Dutch, Danish, Swedish, Norwegian, Finnish, Russian, Portuguese, Japanese, Polish, Simplified and Traditional Chinese, Thai and Korean (UK English uses the English texts). A translation is
   stored in the English group plus the game's language ID, the same convention as the game's localized strings;
   missing translations fall back to English.
 
@@ -361,13 +361,13 @@ To release, merge `staging` into `master`, then tag the merge commit and push th
 
 ```sh
 git checkout master && git merge staging && git push origin master
-git tag v1.1.0 && git push origin v1.1.0
+git tag v1.1.1 && git push origin v1.1.1
 ```
 
 Anyone can check a download:
 
 ```sh
-gh attestation verify SC4RadioStation-v1.1.0-win32.zip --repo UlisseWolf/SC4Radio-Station \
+gh attestation verify SC4RadioStation-v1.1.1-win32.zip --repo UlisseWolf/SC4Radio-Station \
   --deny-self-hosted-runners --signer-repo memo33/sc4-dll-actions \
   --signer-digest c7aa3d2d748a9bd52a573a79f1f6ba78dde6f25f
 ```
@@ -417,6 +417,7 @@ Issues and pull requests are welcome. Please:
   [nsgomez](https://github.com/nsgomez/gzcom-dll): the game interfaces the plugin uses.
 - [ExtendedRadio](https://github.com/AlphaGaming7780/ExtendedRadio) by AlphaGaming7780: the inspiration for custom
   stations and radio controls.
+- Andreas Roth: the German translation.
 - [sc4-seamless-region](https://github.com/caspervg/sc4-seamless-region) by caspervg: the GitHub workflows, and
   [sc4-dll-actions](https://github.com/memo33/sc4-dll-actions) by memo33: the attested release build.
 

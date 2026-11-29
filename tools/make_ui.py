@@ -154,6 +154,8 @@ def tree():
     # GZWinBMP panel does not pass its children's commands on to the dialog's
     # window procedure (only the combo box, a direct child, worked in 0.1.0-rc.2).
     # The panels only hold the background, the static texts and the logo.
+    # 354 px wide (330 up to 1.1.0) so that longer translations of the buttons fit,
+    # such as "Überspringen" (German "Skip Song").
     station_panel = (5, 18)
     volume_panel = (5, 226)
 
@@ -161,42 +163,42 @@ def tree():
         return (r[0] + panel[0], r[1] + panel[1], r[2] + panel[0], r[3] + panel[1])
 
     return [
-        gen(DIALOG, (0, 0, 330, 386)), [
+        gen(DIALOG, (0, 0, 354, 386)), [
             # Station panel: logo on the left, station list and "now playing" on the right
-            panel((5, 18, 319, 222)), [
-                text((15, 22, 295, 46), "Station", font="GenSubHeader", id_=STATION_TEXT),
+            panel((5, 18, 343, 222)), [
+                text((15, 22, 319, 46), "Station", font="GenSubHeader", id_=STATION_TEXT),
                 logo_frame((18, 52, 120, 154)),
                 logo_bitmap(LOGO, (21, 55, 117, 151)),       # 96 x 96 = StationLogo::kSize
-                text((130, 82, 296, 116), "Now playing: -", id_=NOW, wrapped="yes"),
-                text((130, 118, 296, 154), "-", id_=SONG, wrapped="yes", font="GenBodyLight"),
+                text((130, 82, 320, 116), "Now playing: -", id_=NOW, wrapped="yes"),
+                text((130, 118, 320, 154), "-", id_=SONG, wrapped="yes", font="GenBodyLight"),
             ],
             # Volume panel
-            panel((5, 226, 319, 340)), [
-                text((15, 14, 295, 38), "Volume", font="GenSubHeader", key=TXT_VOLUME),
-                text((44, 47, 169, 65), "Music", key=TXT_MUSIC),
-                text((44, 78, 169, 96), "Sound", key=TXT_SOUND),
+            panel((5, 226, 343, 340)), [
+                text((15, 14, 319, 38), "Volume", font="GenSubHeader", key=TXT_VOLUME),
+                text((44, 53, 169, 71), "Music", key=TXT_MUSIC),
+                text((44, 84, 169, 102), "Sound", key=TXT_SOUND),
             ],
             # Title
-            header_bmp((16, 6, 311, 34)), [
-                text((0, 0, 295, 28), "Radio Station", font="GenHeader", color="(68,85,102)", key=TXT_RADIO_STATION),
+            header_bmp((16, 6, 335, 34)), [
+                text((0, 0, 319, 28), "Radio Station", font="GenHeader", color="(68,85,102)", key=TXT_RADIO_STATION),
             ],
             # Controls (dialog coordinates)
-            combo(COMBO, at(station_panel, (130, 52, 296, 72))),
+            combo(COMBO, at(station_panel, (130, 52, 320, 72))),
             # Previous / next station: the captions say "station" because they do
             # not change the song. "< Station" / "Station >" come from the LTEXT
             # (no angle brackets in the script, which uses them for its tags).
             button(PREV, at(station_panel, (20, 164, 104, 192)), "Prev Station"),
             button(NEXT, at(station_panel, (114, 164, 198, 192)), "Next Station"),
-            button(SKIP, at(station_panel, (208, 164, 294, 192)), "Skip Song"),
-            checkbox(MUSIC_CHECK, at(volume_panel, (24, 46, 42, 68))),
-            slider(MUSIC_SLIDER, at(volume_panel, (172, 48, 302, 66))),
-            checkbox(SOUND_CHECK, at(volume_panel, (24, 76, 43, 98))),
-            slider(SOUND_SLIDER, at(volume_panel, (172, 78, 302, 96))),
+            button(SKIP, at(station_panel, (208, 164, 318, 192)), "Skip Song"),
+            checkbox(MUSIC_CHECK, at(volume_panel, (24, 52, 42, 74))),
+            slider(MUSIC_SLIDER, at(volume_panel, (172, 54, 326, 72))),
+            checkbox(SOUND_CHECK, at(volume_panel, (24, 82, 43, 104))),
+            slider(SOUND_SLIDER, at(volume_panel, (172, 84, 326, 102))),
             # Accept / Cancel over a pixel-buffered rectangle, like the game's
             # Audio Options; the buttons stay direct children of the dialog.
-            flatrect((9, 348, 321, 378)),
-            button(ACCEPT, (9, 348, 159, 378), "Accept", key=TXT_ACCEPT),
-            button(CANCEL, (171, 348, 321, 378), "Cancel", key=TXT_CANCEL),
+            flatrect((9, 348, 345, 378)),
+            button(ACCEPT, (9, 348, 171, 378), "Accept", key=TXT_ACCEPT),
+            button(CANCEL, (183, 348, 345, 378), "Cancel", key=TXT_CANCEL),
         ],
     ]
 
