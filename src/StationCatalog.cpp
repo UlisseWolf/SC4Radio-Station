@@ -68,7 +68,9 @@ namespace
 		HANDLE h = FindFirstFileA((dir + "*").c_str(), &fd);
 		if (h == INVALID_HANDLE_VALUE) return out;
 		do {
-			if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && std::strcmp(fd.cFileName, ".") && std::strcmp(fd.cFileName, "..")) {
+			// Hidden folders are skipped: the plugin's own (the shared Commercials\ of station packs).
+			if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && !(fd.dwFileAttributes & FILE_ATTRIBUTE_HIDDEN) &&
+				std::strcmp(fd.cFileName, ".") && std::strcmp(fd.cFileName, "..")) {
 				out.push_back(fd.cFileName);
 			}
 		} while (FindNextFileA(h, &fd));

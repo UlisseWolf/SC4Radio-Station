@@ -253,3 +253,9 @@ pointer. It checks the first bytes of `0x4F2230` and `0x4F22C0` before using the
   knows only 0, 1 and 3 (+0x32, language fallback), so jingles never play in the game; the options come from the
   game's settings (ReadSettings, slot 35) and are normally off. The plugin replaces slot 26: indexes 0-2 are true
   unless the matching chance is 0, index 3 keeps the game's value.
+- PlayNext (`0x8D4127`) checks existence only for music (type 0: the entry is used as it is if it exists, else the
+  folder is put in front). For DJ, commercials and jingles it always builds `<clip folder> + <entry>`, so an
+  absolute playlist entry becomes `...\DJ\English\C:\...\x.sc4radio\<instance>\<name>`. The plugin resolves a pack
+  path wherever it starts after a folder separator.
+- The radio's OnTick (service slot 10 `0x8D365B` → cIGZRadio slot 5 `0x8D30D1`) calls the current station's slot 5
+  (`0x8D2CFD`) on every tick while the radio is on.

@@ -292,9 +292,17 @@ namespace
 		const std::string lower = Lower(path);
 		for (const auto& kv : g_packs) {
 			const std::string& key = kv.first;
-			if (lower.size() > key.size() + 1 && lower.compare(0, key.size(), key) == 0 && (lower[key.size()] == '\\' || lower[key.size()] == '/')) {
-				*rest = path + key.size() + 1;
-				return &kv.second;
+			// The pack path is normally at the start. For DJ clips, jingles and
+			// commercials the station's PlayNext (0x8D4127) always puts the clip
+			// folder in front of the playlist entry ("...\DJ\English\C:\...\x.sc4radio\..."),
+			// so the pack path can also follow a folder.
+			for (size_t at = lower.find(key); at != std::string::npos; at = lower.find(key, at + 1)) {
+				const size_t end = at + key.size();
+				if (at > 0 && lower[at - 1] != '\\' && lower[at - 1] != '/') continue;
+				if (lower.size() > end + 1 && (lower[end] == '\\' || lower[end] == '/')) {
+					*rest = path + end + 1;
+					return &kv.second;
+				}
 			}
 		}
 		return nullptr;

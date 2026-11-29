@@ -22,6 +22,8 @@ Tested in game: station packs with music, DJ and commercials, instant station ch
 - Song names are compared by their file name only, also for playlist entries with a full path.
 - Debug commands, off by default (`DebugCheats=true`): `RadioClip DJ|Jingle|Commercial` plays a clip of the
   current station now, `RadioInfo` shows the station, the song, the list sizes and the settings.
+- DJ clips, jingles and commercials of a pack play: the game puts the clip folder in front of their playlist
+  entries, and the plugin now finds the pack path inside such paths.
 - Log lines for station packs (playlist read by the game, existence checks, MP3 reader).
 
 ## 1.0.0
