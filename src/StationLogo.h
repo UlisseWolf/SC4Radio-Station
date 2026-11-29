@@ -19,8 +19,12 @@ namespace StationLogo
 {
 	constexpr int kSize = 96;
 
-	// Path of the logo image in a station folder ("" if there is none).
+	// Path of the logo image of a station ("" if there is none): logo.png or the
+	// first image in the station folder, else in its Music subfolder.
 	std::string FindImage(const std::string& stationDir);
+
+	// The same search in one folder only.
+	std::string FindImageIn(const std::string& folder);
 
 	// Prepares the logo of a station: key = 4-character station name,
 	// image = FindImage result (may be empty), name = shown name; imageBytes,

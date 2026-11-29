@@ -274,6 +274,7 @@ void StationCatalog::PrepareLogos()
 				break;
 			}
 		}
+		if (!image.empty()) Logger::Write("Station '%s': logo %s", s.DisplayName().c_str(), image.c_str());
 		StationLogo::Prepare(s.key.Str(), image, s.DisplayName(), packLogo.empty() ? nullptr : &packLogo);
 	}
 }

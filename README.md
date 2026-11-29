@@ -15,7 +15,7 @@ folder of MP3 files.
 The idea comes from [ExtendedRadio](https://github.com/AlphaGaming7780/ExtendedRadio) for Cities: Skylines II. The
 plugin is built on the [gzcom-dll](https://github.com/SC4SDK/gzcom-dll) SDK.
 
-> **Status:** version 1.1.1, tested in game with SimCity 4 Deluxe 1.1.641 (Steam), station packs included. Bug
+> **Status:** version 1.1.2, tested in game with SimCity 4 Deluxe 1.1.641 (Steam), station packs included. Bug
 > reports are welcome.
 >
 > **New to custom stations?** Read the manual [Creating a Radio Station](docs/Creating-a-Radio-Station.pdf) (PDF).
@@ -79,7 +79,7 @@ plugin is built on the [gzcom-dll](https://github.com/SC4SDK/gzcom-dll) SDK.
    button.
 3. Start the game. `SC4RadioStation.log` appears next to the DLL and lists the stations it found:
    ```
-   SC4Radio-Station 1.1.1
+   SC4Radio-Station 1.1.2
    Station packs (.sc4radio): enabled
    Radio directory: C:\...\SimCity 4 Deluxe Edition\Radio\
    Station 1: 'Mayor' (id kmay)
@@ -153,8 +153,10 @@ Plugins\085-radio-stations\
 
   `SongOrder=alphabetical` uses only the file names; `SongOrder=shuffle` the game's random order.
 - **Logo:** `logo.png`, or else the first `.png`, `.jpg`, `.jpeg`, `.bmp` or `.gif` image in the station folder. Any
-  size works: it is fitted into a 96 × 96 square, keeping its proportions (a square image looks best). Without an
-  image, the plugin draws a logo with the station's initials; the game's Region and Mayor stations get one too.
+  size works: it is fitted into a 96 × 96 square, keeping its proportions; a 96 × 96 image is shown pixel for pixel.
+  For the game's own stations the logo can also be in their `Music` subfolder (`Radio\Stations\Mayor\Music\`).
+  Without an image, the plugin draws a logo with the station's initials; the game's Region and Mayor stations get one
+  too.
 - Restart the game to load new stations.
 - Nothing else is needed. The game identifies stations by a 4-character name read from a `.id` file, so the plugin
   writes a hidden one in each station folder (and renames it if two stations would clash). You never edit it.
@@ -361,13 +363,13 @@ To release, merge `staging` into `master`, then tag the merge commit and push th
 
 ```sh
 git checkout master && git merge staging && git push origin master
-git tag v1.1.1 && git push origin v1.1.1
+git tag v1.1.2 && git push origin v1.1.2
 ```
 
 Anyone can check a download:
 
 ```sh
-gh attestation verify SC4RadioStation-v1.1.1-win32.zip --repo UlisseWolf/SC4Radio-Station \
+gh attestation verify SC4RadioStation-v1.1.2-win32.zip --repo UlisseWolf/SC4Radio-Station \
   --deny-self-hosted-runners --signer-repo memo33/sc4-dll-actions \
   --signer-digest c7aa3d2d748a9bd52a573a79f1f6ba78dde6f25f
 ```
