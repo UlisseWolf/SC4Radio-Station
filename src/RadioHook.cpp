@@ -708,3 +708,35 @@ bool RadioHook::GetClipFolders(uint32_t index, std::string folders[3])
 	}
 	return true;
 }
+
+bool RadioHook::GetListSizes(uint32_t index, size_t sizes[4])
+{
+	if (!g_ready || index >= GetStationCount()) return false;
+	char* station = static_cast<char*>(Slot<GetStationByIndexFn>(kSlotGetStationByIndex)(g_radio, nullptr, index));
+	if (!station || *reinterpret_cast<uintptr_t*>(station) != kStationVTable) return false;
+	sizes[0] = CountList(station + 0x98);
+	sizes[1] = CountList(station + 0xB4);
+	sizes[2] = CountList(station + 0xEC); // jingles
+	sizes[3] = CountList(station + 0xD0); // commercials
+	return true;
+}
+
+bool RadioHook::PlayClipNow(int kind)
+{
+	// Station segment types (PlayNext, slot 23, 0x8D4127): 1 = DJ (list +0xB4),
+	// 2 = commercials (+0xD0), 3 = jingles (+0xEC).
+	if (!g_ready || kind < 1 || kind > 3) return false;
+	uint32_t index = 0;
+	if (!GetCurrentStation(index)) return false;
+	char* station = static_cast<char*>(Slot<GetStationByIndexFn>(kSlotGetStationByIndex)(g_radio, nullptr, index));
+	if (!station || *reinterpret_cast<uintptr_t*>(station) != kStationVTable) return false;
+	constexpr int kStationSlotPlayNext = 23;
+	constexpr uintptr_t kStationPlayNextAddr = 0x008D4127;
+	if (reinterpret_cast<uintptr_t*>(kStationVTable)[kStationSlotPlayNext] != kStationPlayNextAddr) return false;
+	const int type = kind == 1 ? 1 : kind == 2 ? 3 : 2;
+	const size_t listOffset = type == 1 ? 0xB4 : type == 2 ? 0xD0 : 0xEC;
+	if (CountList(station + listOffset) == 0) return false; // PlayNext needs a song in the list
+	typedef bool(__fastcall* PlayNextFn)(void* self, void* edx, int type);
+	station[0x24] = 0; // as the station tick does before PlayNext
+	return reinterpret_cast<PlayNextFn>(kStationPlayNextAddr)(station, nullptr, type);
+}

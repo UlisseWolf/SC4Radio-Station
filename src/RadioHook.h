@@ -83,6 +83,13 @@ namespace RadioHook
 	// after it is loaded.
 	bool GetClipFolders(uint32_t index, std::string folders[3]);
 
+	// Debug: sizes of a station's lists: songs, DJ, jingles, commercials.
+	bool GetListSizes(uint32_t index, size_t sizes[4]);
+
+	// Debug: plays a clip of the current station now. kind: 1 = DJ,
+	// 2 = jingle, 3 = commercial. Returns false if the station has none.
+	bool PlayClipNow(int kind);
+
 	// Adds the stations in <dir>\<station>\ (audio files directly in the
 	// station folder, a *.id file for the name) after the game's own stations,
 	// using the game's loader. Returns the number of stations added.

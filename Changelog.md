@@ -20,6 +20,8 @@ Tested in game: station packs with music, DJ and commercials, instant station ch
 - Changing station (dialog, cheats, Automatic) starts the new station's next song at once, instead of waiting for
   the station's own schedule, which could leave minutes of silence.
 - Song names are compared by their file name only, also for playlist entries with a full path.
+- Debug commands, off by default (`DebugCheats=true`): `RadioClip DJ|Jingle|Commercial` plays a clip of the
+  current station now, `RadioInfo` shows the station, the song, the list sizes and the settings.
 - Log lines for station packs (playlist read by the game, existence checks, MP3 reader).
 
 ## 1.0.0

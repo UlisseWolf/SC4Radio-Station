@@ -115,6 +115,13 @@ The same actions are available as commands in the cheat box:
 | `RadioNext` / `RadioPrev` | Locks the next / previous station. |
 | `RadioSkip` | Skips to the next song. |
 
+With `DebugCheats=true` in the INI (off by default), two commands help when testing a station:
+
+| Command | Effect |
+|---|---|
+| `RadioClip DJ` / `RadioClip Jingle` / `RadioClip Commercial` | Plays a clip of the current station now. |
+| `RadioInfo` | Shows the current station, the song playing, how many songs, DJ clips, jingles and commercials the station has, and the song gap and chances (also written to the log). |
+
 The game pauses while the dialog is open, as with its other dialogs.
 
 ## Adding a station
@@ -233,6 +240,7 @@ CommercialChance=default
 ShowIcon=true
 IconX=-8
 IconY=8
+DebugCheats=false
 ```
 
 | Key | Default | Description |
@@ -244,6 +252,7 @@ IconY=8
 | `MusicChance` | `default` | Chance, 0 to 100 %, that a station plays another song before moving on to its next turn (DJ, jingle, commercial). The game's value is 75; lower it for more frequent clips. |
 | `DJChance`, `JingleChance`, `CommercialChance` | `default` | Chance, 0 to 100 %, that a station plays a DJ announcement, a jingle or a commercial when its turn comes between songs. `default` keeps the game's values: 50, 10 and 10. 0 = never, 100 = every time. |
 | `ShowIcon` | `true` | Shows the radio button over the game window. |
+| `DebugCheats` | `false` | Enables the debug commands `RadioClip` and `RadioInfo`. |
 | `IconX`, `IconY` | `-8`, `8` | Button position in pixels from the left / top edge of the game window; a negative value is measured from the right / bottom edge. |
 
 ## How it works
