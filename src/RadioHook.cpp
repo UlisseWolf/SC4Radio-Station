@@ -2,6 +2,7 @@
 // Addresses: SimCity 4.exe 1.1.641, image base 0x400000. See docs/exe-analysis.md.
 #include "RadioHook.h"
 #include "Logger.h"
+#include "SongInfo.h"
 #include "cIGZFrameWork.h"
 #include "cRZBaseString.h"
 #include <windows.h>
@@ -9,6 +10,7 @@
 #include <vector>
 #include <algorithm>
 #include <cctype>
+#include <map>
 
 namespace
 {
@@ -118,7 +120,7 @@ namespace
 
 	void* g_radio = nullptr; // cIGZRadio sub-object
 	SortListFn g_origSortList = nullptr;
-	bool g_alphabetical = false;
+	SongOrder g_songOrder = SongOrder::Shuffle;
 	bool g_ready = false;
 	bool g_hooked = false;
 	bool g_bypass = false;
@@ -177,16 +179,77 @@ namespace
 		return (pe - p) < (qe - q);
 	}
 
-	// Sorts a station's song list by relinking its nodes (no allocation).
-	// The alphabetically last song goes first, so that after Reorder puts the
-	// cursor on the first node, playback starts with the alphabetically first.
-	void SortSongsByName(void* list)
+	// Number at the start of a file name ("01 - Intro.mp3" -> 1), 0 if none.
+	int FileNameNumber(const ListNode* n)
+	{
+		const char* p = n->begin;
+		const char* name = p;
+		for (const char* c = p; c < n->end; ++c) if (*c == '\\' || *c == '/') name = c + 1;
+		while (name < n->end && *name == ' ') ++name;
+		int v = 0;
+		bool any = false;
+		for (; name < n->end && *name >= '0' && *name <= '9' && v < 100000; ++name) { v = v * 10 + (*name - '0'); any = true; }
+		return any ? v : 0;
+	}
+
+	// ID3 track numbers, cached by path and modification time (the game
+	// reorders a station every time it is activated).
+	struct TrackCacheEntry { ULONGLONG modified; int track; };
+	std::map<std::string, TrackCacheEntry> g_trackCache;
+
+	int CachedTrackNumber(const std::string& path)
+	{
+		WIN32_FILE_ATTRIBUTE_DATA data;
+		if (!GetFileAttributesExA(path.c_str(), GetFileExInfoStandard, &data)) return 0;
+		const ULONGLONG modified = (static_cast<ULONGLONG>(data.ftLastWriteTime.dwHighDateTime) << 32) | data.ftLastWriteTime.dwLowDateTime;
+		auto it = g_trackCache.find(path);
+		if (it != g_trackCache.end() && it->second.modified == modified) return it->second.track;
+		const int track = SongInfo::TrackNumber(path);
+		g_trackCache[path] = TrackCacheEntry{ modified, track };
+		return track;
+	}
+
+	// Folder of the list, the cRZString passed to SortList (+4 begin, +8 end).
+	std::string ListDirectory(const void* dir)
+	{
+		if (!dir) return std::string();
+		const char* begin = *reinterpret_cast<const char* const*>(static_cast<const char*>(dir) + 4);
+		const char* end = *reinterpret_cast<const char* const*>(static_cast<const char*>(dir) + 8);
+		if (!begin || end < begin || end - begin > 4096) return std::string();
+		std::string s(begin, end);
+		if (!s.empty() && s.back() != '\\' && s.back() != '/') s += '\\';
+		return s;
+	}
+
+	struct SortEntry { ListNode* node; int key; };
+
+	// Sorts a station's song list by relinking its nodes (no allocation in the
+	// game's heap). The last song goes first, so that after Reorder puts the
+	// cursor on the first node, playback starts with the first song.
+	void SortSongs(const void* dir, void* list)
 	{
 		ListNode* head = *static_cast<ListNode**>(list);
 		if (!head || head->next == head) return;
+		std::vector<SortEntry> entries;
+		for (ListNode* n = head->next; n != head && entries.size() < 100000; n = n->next) entries.push_back(SortEntry{ n, 0 });
+		if (g_songOrder == SongOrder::Track) {
+			const std::string folder = ListDirectory(dir);
+			for (SortEntry& e : entries) {
+				const std::string file(e.node->begin, e.node->end);
+				const bool absolute = file.size() > 1 && (file[1] == ':' || (file[0] == '\\' && file[1] == '\\'));
+				e.key = CachedTrackNumber(absolute ? file : folder + file);
+				if (e.key == 0) e.key = FileNameNumber(e.node);
+			}
+		}
+		// Numbered songs first, by number; then the others; ties by file name.
+		std::stable_sort(entries.begin(), entries.end(), [](const SortEntry& a, const SortEntry& b) {
+			if ((a.key > 0) != (b.key > 0)) return a.key > 0;
+			if (a.key != b.key) return a.key < b.key;
+			return NaturalLess(a.node, b.node);
+		});
 		std::vector<ListNode*> nodes;
-		for (ListNode* n = head->next; n != head && nodes.size() < 100000; n = n->next) nodes.push_back(n);
-		std::stable_sort(nodes.begin(), nodes.end(), NaturalLess);
+		nodes.reserve(entries.size());
+		for (const SortEntry& e : entries) nodes.push_back(e.node);
 		std::rotate(nodes.begin(), nodes.end() - 1, nodes.end());
 		ListNode* prev = head;
 		for (ListNode* n : nodes) { prev->next = n; n->prev = prev; prev = n; }
@@ -197,8 +260,8 @@ namespace
 	// Replacement for the station's SortList (slot 18).
 	bool __fastcall Hook_SortList(void* self, void* edx, void* dir, void* list, int mode)
 	{
-		if (g_alphabetical && mode == kOrderModeSorted) {
-			SortSongsByName(list);
+		if (g_songOrder != SongOrder::Shuffle && mode == kOrderModeSorted) {
+			SortSongs(dir, list);
 			return true;
 		}
 		return g_origSortList(self, edx, dir, list, mode);
@@ -440,11 +503,11 @@ int RadioHook::LoadStationsFrom(const std::string& rawDir)
 	return static_cast<int>(customStations.size());
 }
 
-bool RadioHook::ApplySongOrder(bool alphabetical)
+bool RadioHook::ApplySongOrder(SongOrder order)
 {
 	if (!g_ready) return false;
-	g_alphabetical = alphabetical;
-	if (!alphabetical) return true; // the game's shuffle, nothing to change
+	g_songOrder = order;
+	if (order == SongOrder::Shuffle) return true; // the game's shuffle, nothing to change
 
 	const uint32_t count = GetStationCount();
 	if (count == 0) return false;

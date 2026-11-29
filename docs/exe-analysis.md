@@ -182,6 +182,10 @@ pointer. It checks the first bytes of `0x4F2230` and `0x4F22C0` before using the
 - The station "format" (`+0x10` vector of segment types: 0 music, 1 DJ, 2 jingle, 3 commercial) is shuffled by
   slot 19 (`0x8D3485` → `0x8D3442`) and stepped by the tick (slot 5, `0x8D2CFD`) with `rand() % 100` thresholds
   (75 / 50 / 10 / 10).
-- The plugin (`SongOrder=alphabetical`) replaces slot 18 of the station vtable `0xACC290`: in mode 1 it relinks the
-  nodes sorted by file name (case-insensitive, digits by value) with the last one moved to the front, so playback
-  starts with the first; then it calls SetOrderMode(1) and Reorder(1) on every station.
+- Reorder passes `station+0x84` (the station folder, a cRZString: `+4` begin, `+8` end) as `dir` for the music list;
+  the comparator concatenates dir + file name (`0x408AE0`), so the nodes hold names relative to it.
+- The plugin (`SongOrder=track` or `alphabetical`) replaces slot 18 of the station vtable `0xACC290`: in mode 1 it
+  relinks the nodes sorted (track: by ID3 TRCK/TPOS or ID3v1.1 track of dir + file, else by the leading number of
+  the file name, numbered songs first; ties and alphabetical mode by file name, case-insensitive, digits by value)
+  with the last one moved to the front, so playback starts with the first; then it calls SetOrderMode(1) and
+  Reorder(1) on every station.

@@ -113,6 +113,82 @@ namespace
 	}
 }
 
+namespace
+{
+	int LeadingNumber(const std::string& text)
+	{
+		size_t i = 0;
+		while (i < text.size() && (text[i] == ' ' || text[i] == '\0')) ++i;
+		int n = 0;
+		bool any = false;
+		for (; i < text.size() && text[i] >= '0' && text[i] <= '9' && n < 100000; ++i) { n = n * 10 + (text[i] - '0'); any = true; }
+		return any ? n : 0;
+	}
+
+	// Reads only the frame headers and the small number frames, skipping the
+	// others (cover images can be megabytes).
+	int ReadId3v2Track(HANDLE file)
+	{
+		uint8_t header[10];
+		DWORD read = 0;
+		SetFilePointer(file, 0, nullptr, FILE_BEGIN);
+		if (!ReadFile(file, header, sizeof(header), &read, nullptr) || read != sizeof(header)) return 0;
+		if (header[0] != 'I' || header[1] != 'D' || header[2] != '3') return 0;
+		const int version = header[3];
+		const uint8_t flags = header[5];
+		const uint32_t size = SyncSafe(header + 6);
+		if (version < 2 || version > 4 || size == 0 || (flags & 0x80)) return 0;
+
+		uint32_t pos = 0;
+		if (version >= 3 && (flags & 0x40)) {
+			uint8_t ext[4];
+			if (!ReadFile(file, ext, 4, &read, nullptr) || read != 4) return 0;
+			pos = version == 4 ? SyncSafe(ext) : BigEndian(ext, 4) + 4;
+		}
+		const uint32_t idSize = version == 2 ? 3 : 4;
+		const uint32_t frameHeader = version == 2 ? 6 : 10;
+		int track = 0, disc = 0;
+		while (pos + frameHeader <= size) {
+			if (SetFilePointer(file, 10 + pos, nullptr, FILE_BEGIN) == INVALID_SET_FILE_POINTER) break;
+			uint8_t f[10];
+			if (!ReadFile(file, f, frameHeader, &read, nullptr) || read != frameHeader || f[0] == 0) break;
+			const std::string id(reinterpret_cast<const char*>(f), idSize);
+			const uint32_t frameSize = version == 2 ? BigEndian(f + 3, 3) : version == 4 ? SyncSafe(f + 4) : BigEndian(f + 4, 4);
+			if (frameSize == 0 || pos + frameHeader + frameSize > size) break;
+			const bool isTrack = id == "TRCK" || id == "TRK";
+			const bool isDisc = id == "TPOS" || id == "TPA";
+			if ((isTrack || isDisc) && frameSize < 64) {
+				uint8_t body[64];
+				if (!ReadFile(file, body, frameSize, &read, nullptr) || read != frameSize) break;
+				const int n = LeadingNumber(DecodeText(body, frameSize));
+				if (isTrack) track = n; else disc = n;
+			}
+			pos += frameHeader + frameSize;
+		}
+		return track > 0 ? (disc > 0 && disc < 1000 ? disc : 0) * 1000 + track : 0;
+	}
+
+	int ReadId3v1Track(HANDLE file)
+	{
+		uint8_t tag[128];
+		DWORD read = 0;
+		if (SetFilePointer(file, -128, nullptr, FILE_END) == INVALID_SET_FILE_POINTER) return 0;
+		if (!ReadFile(file, tag, sizeof(tag), &read, nullptr) || read != sizeof(tag)) return 0;
+		if (tag[0] != 'T' || tag[1] != 'A' || tag[2] != 'G') return 0;
+		return tag[125] == 0 ? tag[126] : 0; // ID3v1.1: zero byte, then the track
+	}
+}
+
+int SongInfo::TrackNumber(const std::string& path)
+{
+	HANDLE file = CreateFileA(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+	if (file == INVALID_HANDLE_VALUE) return 0;
+	int track = ReadId3v2Track(file);
+	if (track == 0) track = ReadId3v1Track(file);
+	CloseHandle(file);
+	return track;
+}
+
 std::string SongInfo::AnsiToUtf8(const std::string& text)
 {
 	return CodePageToUtf8(text.data(), text.size(), CP_ACP);

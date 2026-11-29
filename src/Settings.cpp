@@ -22,8 +22,10 @@ void Settings::Load(const std::string& iniPath)
 	rememberStation = ReadBool("RememberStation", true, iniPath);
 	iconVisible = ReadBool("ShowIcon", true, iniPath);
 	char order[32];
-	GetPrivateProfileStringA(kSection, "SongOrder", "alphabetical", order, sizeof(order), iniPath.c_str());
-	alphabeticalSongs = _stricmp(order, "shuffle") != 0;
+	GetPrivateProfileStringA(kSection, "SongOrder", "track", order, sizeof(order), iniPath.c_str());
+	songOrder = _stricmp(order, "shuffle") == 0 ? SongOrder::Shuffle
+		: _stricmp(order, "alphabetical") == 0 ? SongOrder::Alphabetical
+		: SongOrder::Track;
 	iconX = static_cast<int>(GetPrivateProfileIntA(kSection, "IconX", -8, iniPath.c_str()));
 	iconY = static_cast<int>(GetPrivateProfileIntA(kSection, "IconY", 8, iniPath.c_str()));
 }

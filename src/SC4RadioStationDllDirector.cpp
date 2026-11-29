@@ -149,8 +149,8 @@ public:
 		for (const StationInfo& s : StationCatalog::List()) {
 			Logger::Write("Station %u: '%s' (id %s)", s.index + 1, s.DisplayName().c_str(), s.key.Str().c_str());
 		}
-		if (RadioHook::ApplySongOrder(settings.alphabeticalSongs)) {
-			Logger::Write("Song order: %s", settings.alphabeticalSongs ? "alphabetical" : "shuffle (game default)");
+		if (RadioHook::ApplySongOrder(settings.songOrder)) {
+			Logger::Write("Song order: %s", SongOrderName(settings.songOrder));
 		}
 		StationCatalog::PrepareLogos();
 
