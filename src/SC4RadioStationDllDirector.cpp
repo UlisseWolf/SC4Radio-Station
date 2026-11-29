@@ -157,7 +157,7 @@ public:
 			Logger::Write("Song order: %s", SongOrderName(settings.songOrder));
 		}
 		RadioHook::SetSongGap(settings.songGapMs);
-		RadioHook::SetClipChances(settings.djChance, settings.jingleChance, settings.commercialChance);
+		RadioHook::SetClipChances(settings.musicChance, settings.djChance, settings.jingleChance, settings.commercialChance);
 		StationCatalog::PrepareLogos();
 
 		if (!settings.station.empty()) {

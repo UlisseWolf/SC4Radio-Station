@@ -234,3 +234,6 @@ pointer. It checks the first bytes of `0x4F2230` and `0x4F22C0` before using the
 - Pause between songs: when the stream stops, the tick sets +0x24 and starts a stopwatch (+0x28, `0x88FF0A` /
   `0x8905C4`); the next segment is chosen only when the elapsed time (`0x890198`) reaches 4000 ms
   (`cmp eax, 0FA0h; jb` at `0x8D2D45`). The plugin writes `SongGap` into that immediate.
+- Reorder (`0x8D4317`) sorts only the music list (+0x98 with folder +0x84); the DJ, jingle and commercial lists
+  keep the folder order. The plugin logs the size of the four lists when the music list is sorted
+  (`Station '<id>' lists: …`) and writes `MusicChance` into the 75 at `0x8D2D74`.

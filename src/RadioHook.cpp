@@ -284,8 +284,34 @@ namespace
 	}
 
 	// Replacement for the station's SortList (slot 18).
+	size_t CountList(const void* list)
+	{
+		const ListNode* head = *static_cast<ListNode* const*>(list);
+		size_t n = 0;
+		if (head) for (const ListNode* p = head->next; p && p != head && n < 100000; p = p->next) ++n;
+		return n;
+	}
+
+	// Diagnostics: the size of the four lists of a station, once per station
+	// and whenever they change (station +0x98 music, +0xB4 DJ, +0xD0 jingles, +0xEC commercials).
+	void LogStationLists(void* station, const void* list)
+	{
+		const char* base = static_cast<const char*>(station);
+		if (list != base + 0x98) return; // Reorder sorts the music list once per activation
+		const size_t counts[4] = { CountList(base + 0x98), CountList(base + 0xB4), CountList(base + 0xD0), CountList(base + 0xEC) };
+		static std::map<void*, std::vector<size_t>> logged;
+		std::vector<size_t> now(counts, counts + 4);
+		if (logged[station] == now) return;
+		logged[station] = now;
+		char name[5] = {};
+		reinterpret_cast<GetName4Fn>(kStationGetName4Addr)(station, nullptr, name);
+		Logger::Write("Station '%.4s' lists: %u songs, %u DJ, %u jingles, %u commercials", name,
+			static_cast<unsigned>(counts[0]), static_cast<unsigned>(counts[1]), static_cast<unsigned>(counts[2]), static_cast<unsigned>(counts[3]));
+	}
+
 	bool __fastcall Hook_SortList(void* self, void* edx, void* dir, void* list, int mode)
 	{
+		LogStationLists(self, list);
 		if (g_songOrder != SongOrder::Shuffle && mode == kOrderModeSorted) {
 			SortSongs(dir, list);
 			return true;
@@ -574,11 +600,12 @@ bool RadioHook::ApplySongOrder(SongOrder order)
 	return true;
 }
 
-bool RadioHook::SetClipChances(int dj, int jingle, int commercial)
+bool RadioHook::SetClipChances(int music, int dj, int jingle, int commercial)
 {
 	// "cmp edx, imm8" after rand() % 100 in the station tick, with the game's value.
 	struct Site { uintptr_t addr; uint8_t original; int value; const char* name; };
 	const Site sites[] = {
+		{ 0x008D2D74, 0x4B, music, "music" },
 		{ 0x008D2DCB, 0x32, dj, "DJ" },
 		{ 0x008D2DF2, 0x0A, jingle, "jingles" },
 		{ 0x008D2E15, 0x0A, commercial, "commercials" },
@@ -600,9 +627,9 @@ bool RadioHook::SetClipChances(int dj, int jingle, int commercial)
 		VirtualProtect(imm, 1, old, &old);
 		FlushInstructionCache(GetCurrentProcess(), imm, 1);
 	}
-	Logger::Write("Clip chances: DJ %d%%, jingles %d%%, commercials %d%%",
+	Logger::Write("Clip chances: another song %d%%, DJ %d%%, jingles %d%%, commercials %d%%",
 		reinterpret_cast<const uint8_t*>(sites[0].addr)[2], reinterpret_cast<const uint8_t*>(sites[1].addr)[2],
-		reinterpret_cast<const uint8_t*>(sites[2].addr)[2]);
+		reinterpret_cast<const uint8_t*>(sites[2].addr)[2], reinterpret_cast<const uint8_t*>(sites[3].addr)[2]);
 	return true;
 }
 

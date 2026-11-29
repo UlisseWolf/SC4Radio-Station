@@ -224,6 +224,7 @@ Station=auto
 RememberStation=true
 SongOrder=track
 SongGap=0
+MusicChance=default
 DJChance=default
 JingleChance=default
 CommercialChance=default
@@ -238,6 +239,7 @@ IconY=8
 | `RememberStation` | `true` | Saves the station chosen in the dialog or with the cheats to `Station`. |
 | `SongOrder` | `track` | `track`: songs by ID3 track number, else by the number at the start of the file name; `alphabetical`: by file name; `shuffle`: the game's random order. |
 | `SongGap` | `0` | Pause between two songs in milliseconds (0 to 60000). The game waits 4000; `default` restores it. |
+| `MusicChance` | `default` | Chance, 0 to 100 %, that a station plays another song before moving on to its next turn (DJ, jingle, commercial). The game's value is 75; lower it for more frequent clips. |
 | `DJChance`, `JingleChance`, `CommercialChance` | `default` | Chance, 0 to 100 %, that a station plays a DJ announcement, a jingle or a commercial when its turn comes between songs. `default` keeps the game's values: 50, 10 and 10. 0 = never, 100 = every time. |
 | `ShowIcon` | `true` | Shows the radio button over the game window. |
 | `IconX`, `IconY` | `-8`, `8` | Button position in pixels from the left / top edge of the game window; a negative value is measured from the right / bottom edge. |

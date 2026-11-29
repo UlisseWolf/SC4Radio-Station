@@ -45,6 +45,7 @@ void Settings::Load(const std::string& iniPath)
 		if (_stricmp(gap, "default") == 0) songGapMs = 4000;
 		else if (gap[0] >= '0' && gap[0] <= '9') songGapMs = atoi(gap) > 60000 ? 60000 : atoi(gap);
 	}
+	musicChance = ReadChance("MusicChance", iniPath);
 	djChance = ReadChance("DJChance", iniPath);
 	jingleChance = ReadChance("JingleChance", iniPath);
 	commercialChance = ReadChance("CommercialChance", iniPath);

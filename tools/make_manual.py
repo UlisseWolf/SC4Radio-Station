@@ -390,7 +390,9 @@ def build(out, screenshot):
             "chance when its turn comes, a jingle or a commercial with 10 %. Change these values in "
             + C("SC4RadioStation.ini") + " with " + C("DJChance") + ", " + C("JingleChance") + " and "
             + C("CommercialChance") + " (0 = never, 100 = every time, " + C("default") + " = the game's value). "
-            "They apply to every station."),
+            "Before a clip's turn comes, the station often plays more songs in a row: " + C("MusicChance") + " "
+            "(75 % in the game) is the chance of one more song, so lower it to hear clips more often. "
+            "These values apply to every station."),
           box("Keep clips short (5 to 30 seconds) and at the same loudness as the songs, so that they do not "
               "interrupt the music too much.", "tip")]
 
