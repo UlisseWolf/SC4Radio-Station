@@ -51,6 +51,7 @@ namespace
 		bool open = false;
 		bool loggedRead = false;
 		uint64_t totalRead = 0;
+		uint64_t nextProgressLog = 1024 * 1024;
 		std::string name;
 	};
 
@@ -141,6 +142,12 @@ namespace
 		if (n) std::memcpy(out, f->data.data() + f->pos, n);
 		f->pos += n;
 		f->totalRead += n;
+		// Diagnostics: shows whether the game keeps reading a song while it plays.
+		if (f->totalRead >= f->nextProgressLog) {
+			f->nextProgressLog += 1024 * 1024;
+			Logger::Write("MP3 bridge: %llu KB of '%s' read, at %u of %u", static_cast<unsigned long long>(f->totalRead / 1024),
+				f->name.substr(f->name.find_last_of('\\') + 1).c_str(), f->pos, static_cast<unsigned>(f->data.size()));
+		}
 		if (!f->loggedRead) {
 			f->loggedRead = true;
 			Logger::Write("MP3 bridge: first read of '%s' (%u of %u bytes requested)", f->name.c_str(), n, count);
