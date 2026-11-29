@@ -221,3 +221,9 @@ pointer. It checks the first bytes of `0x4F2230` and `0x4F22C0` before using the
 - Plugin: in reader slot 7, for a virtual path, the embedded cRZFile gets a copy of `0xABFED0` whose Open, IsOpen,
   Close, Position, Length, Seek*, Read, ReadWithCount and Exists serve the song from memory (state per object,
   under a lock); slot 2 restores the original vtable before the reader is deleted.
+- Station Refresh (slot 16, `0x8D3960`) scans the music folder (+0x84), `DJ\` (+0xA0), `Jingle\` (+0xBC) and
+  `Commercials\` (+0xD8) into the lists +0x98 / +0xB4 / +0xD0 / +0xEC, then calls slot 25 (`0x8D5827`) on each
+  (folder, list) pair, so a playlist works in every one of them. The station tick (`0x8D2CFD`) picks the next
+  segment from its format: music, DJ (played with 50 % chance at its turn), then types 2 and 3 (10 % each). The
+  plugin writes the DJ, jingle and commercial playlists of a pack in hidden `DJ\`, `Jingle\` and `Commercials\`
+  subfolders.

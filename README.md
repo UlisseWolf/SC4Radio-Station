@@ -170,13 +170,17 @@ Create it with the script `make_station_dat.py` (Python 3, in the release zip an
 python tools/make_station_dat.py "path\to\Jazz FM"
 ```
 
-It reads the MP3 files directly in the folder and its logo (`logo.png`, or the first image) and writes
+It reads the MP3 files directly in the folder (the music), those in its `DJ`, `Jingle` and `Commercials`
+subfolders (announcements, jingles and commercials, as in the game's stations) and its logo (`logo.png`, or the
+first image), and writes
 `dist\085-radio-stations\Jazz FM\Jazz FM.sc4radio`, ready to zip. Song order, titles and artists still come from
 the ID3 tags inside the MP3 files.
 
 Nothing is extracted or copied: the songs play straight from the pack. At startup the plugin writes a hidden playlist
 (`_sc4radio-station.m3u`) in the station folder, next to the hidden `.id` file, and keeps it up to date; you never
-edit or share it. A `.dat` file with songs in a station folder works too.
+edit or share it. DJ, jingles and commercials get the same playlist in hidden `DJ`, `Jingle` and `Commercials`
+subfolders, because the radio reads each kind from its own folder; the plugin creates them only when the pack has
+such clips and removes them when they are no longer needed. A `.dat` file with songs in a station folder works too.
 
 The format is a DBPF 1.0 archive with the songs stored uncompressed (see [`src/StationPack.h`](src/StationPack.h)).
 

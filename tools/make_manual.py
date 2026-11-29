@@ -449,13 +449,13 @@ def build(out, screenshot):
                 ])
     s += [codeblock('python make_station_dat.py "C:\\Music\\Jazz FM"'),
           P("The script reads the MP3 files directly in the folder and the logo (" + C("logo.png") + ", or the first "
-            "image), and writes " + C("dist\\085-radio-stations\\Jazz FM\\Jazz FM.sc4radio") + ". Zip the "
+            "image), and the clips in its " + C("DJ") + ", " + C("Jingle") + " and " + C("Commercials") + " subfolders (chapter 9), and writes " + C("dist\\085-radio-stations\\Jazz FM\\Jazz FM.sc4radio") + ". Zip the "
             + C("085-radio-stations") + " folder to share the station, as in chapter 11."),
           P("How it works", h2)]
     s += bullets(["Nothing is extracted or copied: the songs play straight from the pack.",
                   "At startup the plugin writes a hidden playlist, " + C("_sc4radio-station.m3u") + ", in the station "
                   "folder, next to the hidden " + C(".id") + " file, and updates it when the pack changes. Do not "
-                  "edit it, and do not include it in a shared station.",
+                  "edit it, and do not include it in a shared station. DJ, jingles and commercials get the same playlist in hidden " + C("DJ") + ", " + C("Jingle") + " and " + C("Commercials") + " subfolders, created only when the pack has such clips.",
                   "Song order, titles and artists come from the ID3 tags inside the MP3 files, exactly as in chapters "
                   "6 and 7.",
                   "Put the loose MP3 files away once the pack is made: songs found both loose and in the pack would "

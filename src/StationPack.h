@@ -4,17 +4,23 @@
 // .sc4radio file (or a .dat file with songs) instead of loose MP3 files. The
 // file is a DBPF archive:
 //
-//   type kTypeSong,     group kGroup, instance 1..n : the MP3 files, uncompressed
-//   type kTypeSongList, group kGroup, instance 0    : UTF-8 text, one line per song:
-//                                                     "<instance in hex>\t<file name>"
+//   type kTypeSong,       group kGroup, instance 1..n : the music, MP3 files stored uncompressed
+//   type kTypeDJ,         group kGroup, instance 1..n : DJ announcements (the game's DJ\ folder)
+//   type kTypeJingle,     group kGroup, instance 1..n : jingles (Jingle\)
+//   type kTypeCommercial, group kGroup, instance 1..n : commercials (Commercials\)
+//   type kTypeSongList,   group kGroup, instance 0    : UTF-8 text, one line per file:
+//                                                       "<instance in hex>\t<file name>"
+//   (instances are unique across the four kinds)
 //   type kTypeLogo,     group kGroup, instance 0    : the logo image (PNG, JPEG, ...)
 //
 // The game's radio only plays files, so each song gets a virtual path:
 //
 //   <pack path>\<instance as 8 hex digits>\<file name>
 //
-// The plugin writes these paths in a hidden playlist in the station folder,
-// which the radio reads like any .m3u playlist; Mp3Bridge answers the radio's
+// The plugin writes these paths in hidden playlists, which the radio reads
+// like any .m3u playlist: the music in the station folder, the DJ, jingle and
+// commercial clips in hidden DJ\, Jingle\ and Commercials\ subfolders
+// (created when needed, since the radio reads each kind from its folder); Mp3Bridge answers the radio's
 // existence checks for them and serves their bytes to the game's MP3 reader.
 #pragma once
 #include <cstdint>
@@ -27,12 +33,18 @@ namespace StationPack
 	constexpr uint32_t kTypeSongList = 0x5AD10CA1;
 	constexpr uint32_t kTypeLogo = 0x5AD10CA2;
 	constexpr uint32_t kGroup = 0x5AD10CA3;
+	constexpr uint32_t kTypeDJ = 0x5AD10CA4;
+	constexpr uint32_t kTypeJingle = 0x5AD10CA5;
+	constexpr uint32_t kTypeCommercial = 0x5AD10CA6;
 
 	// Name of the hidden playlist the plugin writes in a station folder.
 	constexpr const char* kPlaylistName = "_sc4radio-station.m3u";
 
+	enum class Kind { Music, DJ, Jingle, Commercial };
+
 	struct Song
 	{
+		Kind kind;
 		uint32_t instance;
 		std::string name;    // file name in the Windows ANSI code page
 		uint32_t offset;

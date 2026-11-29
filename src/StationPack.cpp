@@ -24,6 +24,21 @@ namespace
 
 	constexpr uint32_t kTypeDirectory = 0xE86B1EEF; // DBPF list of compressed entries
 
+	// The kinds of clips, their types and the subfolder the radio reads them from ("" = station folder, 0xACC1A0).
+	struct KindInfo { StationPack::Kind kind; uint32_t type; const char* folder; const char* label; };
+	constexpr KindInfo kKinds[] = {
+		{ StationPack::Kind::Music, StationPack::kTypeSong, "", "songs" },
+		{ StationPack::Kind::DJ, StationPack::kTypeDJ, "DJ\\", "DJ" },
+		{ StationPack::Kind::Jingle, StationPack::kTypeJingle, "Jingle\\", "jingles" },
+		{ StationPack::Kind::Commercial, StationPack::kTypeCommercial, "Commercials\\", "commercials" },
+	};
+
+	const KindInfo* KindOfType(uint32_t type)
+	{
+		for (const KindInfo& k : kKinds) if (k.type == type) return &k;
+		return nullptr;
+	}
+
 	std::string Lower(std::string s)
 	{
 		std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
@@ -131,7 +146,7 @@ namespace
 				if (!ReadAt(file, e.offset, dir.data(), e.size)) continue;
 				const size_t step = entrySize == 24 ? 20 : 16;
 				for (size_t p = 0; p + step <= dir.size(); p += step) {
-					if (U32(&dir[p]) == StationPack::kTypeSong) compressed.push_back(U32(&dir[p + 8])); // type, group, instance, ...
+					if (KindOfType(U32(&dir[p]))) compressed.push_back(U32(&dir[p + 8])); // type, group, instance, ...
 				}
 			}
 
@@ -161,7 +176,8 @@ namespace
 			}
 
 			for (const Entry& e : entries) {
-				if (e.type != StationPack::kTypeSong || e.group != StationPack::kGroup || e.size == 0) continue;
+				const KindInfo* kind = KindOfType(e.type);
+				if (!kind || e.group != StationPack::kGroup || e.size == 0) continue;
 				if (std::find(compressed.begin(), compressed.end(), e.instance) != compressed.end()) {
 					Logger::Write("Pack %s: song %08X is compressed: ignored (store songs uncompressed)", path.c_str(), e.instance);
 					continue;
@@ -174,7 +190,7 @@ namespace
 					std::snprintf(buf, sizeof(buf), "Song %u", e.instance);
 					name = buf;
 				}
-				pack.songs.push_back({ e.instance, SafeName(name), e.offset, e.size });
+				pack.songs.push_back({ kind->kind, e.instance, SafeName(name), e.offset, e.size });
 			}
 			std::sort(pack.songs.begin(), pack.songs.end(), [](const StationPack::Song& a, const StationPack::Song& b) { return a.instance < b.instance; });
 			ok = true;
@@ -256,8 +272,8 @@ int StationPack::PrepareStation(const std::string& rawDir, const std::string& st
 	std::vector<std::string> files = FindFiles(dir + "*.sc4radio");
 	for (const std::string& f : FindFiles(dir + "*.dat")) files.push_back(f);
 
-	std::string playlist;
-	int songs = 0;
+	std::string playlists[4];
+	int counts[4] = {};
 	for (const std::string& name : files) {
 		Pack pack;
 		pack.stationDir = Lower(dir);
@@ -267,25 +283,47 @@ int StationPack::PrepareStation(const std::string& rawDir, const std::string& st
 			if (isSc4Radio) Logger::Write("Station '%s': %s has no songs", stationName.c_str(), name.c_str());
 			continue;
 		}
-		for (const Song& s : pack.songs) playlist += VirtualPath(pack, s) + "\r\n";
-		songs += static_cast<int>(pack.songs.size());
-		Logger::Write("Station '%s': %s, %u songs%s", stationName.c_str(), name.c_str(), static_cast<unsigned>(pack.songs.size()), pack.logoSize ? ", logo" : "");
+		int here[4] = {};
+		for (const Song& s : pack.songs) {
+			const int k = static_cast<int>(s.kind);
+			playlists[k] += VirtualPath(pack, s) + "\r\n";
+			++here[k];
+			++counts[k];
+		}
+		Logger::Write("Station '%s': %s, %d songs, %d DJ, %d jingles, %d commercials%s", stationName.c_str(), name.c_str(),
+			here[0], here[1], here[2], here[3], pack.logoSize ? ", logo" : "");
 		g_packs[Lower(pack.path)] = std::move(pack);
 	}
 
-	const std::string playlistPath = dir + kPlaylistName;
-	if (songs == 0) {
-		if (GetFileAttributesA(playlistPath.c_str()) != INVALID_FILE_ATTRIBUTES) {
-			SetFileAttributesA(playlistPath.c_str(), FILE_ATTRIBUTE_NORMAL);
-			DeleteFileA(playlistPath.c_str());
+	for (const KindInfo& kind : kKinds) {
+		const int k = static_cast<int>(kind.kind);
+		const std::string folder = dir + kind.folder;
+		const std::string playlistPath = folder + kPlaylistName;
+		if (counts[k] == 0) {
+			if (GetFileAttributesA(playlistPath.c_str()) != INVALID_FILE_ATTRIBUTES) {
+				SetFileAttributesA(playlistPath.c_str(), FILE_ATTRIBUTE_NORMAL);
+				DeleteFileA(playlistPath.c_str());
+			}
+			// A subfolder the plugin created (hidden) goes away once empty; RemoveDirectory fails otherwise.
+			if (*kind.folder) {
+				const DWORD a = GetFileAttributesA(folder.c_str());
+				if (a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY) && (a & FILE_ATTRIBUTE_HIDDEN)) RemoveDirectoryA(folder.c_str());
+			}
+			continue;
 		}
-		return 0;
+		if (*kind.folder && GetFileAttributesA(folder.c_str()) == INVALID_FILE_ATTRIBUTES) {
+			// The radio reads DJ, jingles and commercials only from these subfolders.
+			if (!CreateDirectoryA(folder.c_str(), nullptr)) {
+				Logger::Write("Station '%s': cannot create %s (error %lu)", stationName.c_str(), folder.c_str(), GetLastError());
+				continue;
+			}
+			SetFileAttributesA(folder.c_str(), FILE_ATTRIBUTE_HIDDEN);
+		}
+		if (!WritePlaylist(playlistPath, playlists[k])) {
+			Logger::Write("Station '%s': cannot write %s (error %lu)", stationName.c_str(), playlistPath.c_str(), GetLastError());
+		}
 	}
-	if (!WritePlaylist(playlistPath, playlist)) {
-		Logger::Write("Station '%s': cannot write %s (error %lu)", stationName.c_str(), playlistPath.c_str(), GetLastError());
-		return 0;
-	}
-	return songs;
+	return counts[0];
 }
 
 bool StationPack::HasPack(const std::string& stationDir)
