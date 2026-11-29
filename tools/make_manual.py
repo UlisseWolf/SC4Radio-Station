@@ -78,7 +78,7 @@ class Doc(BaseDocTemplate):
         c.setFont("Sans", 9)
         c.setFillColor(BLUE)
         c.drawString(22 * mm, 16 * mm, "github.com/UlisseWolf/SC4Radio-Station")
-        c.drawRightString(w - 22 * mm, 16 * mm, "Manual for plugin version 1.2.0")
+        c.drawRightString(w - 22 * mm, 16 * mm, "Manual for plugin version 1.3.0")
         c.restoreState()
 
     def page(self, c, d):
@@ -398,11 +398,10 @@ def build(out, screenshot):
             "Before a clip's turn comes, the station often plays more songs in a row: " + C("MusicChance") + " "
             "(75 % in the game) is the chance of one more song, so lower it to hear clips more often. "
             "These values apply to every station."),
-          P("Commercials are shared", h2),
-          P("As in the game, the commercials are not kept per station: the game reads them from one folder for all "
-            "the custom stations (" + C("085-radio-stations\\Commercials\\<language>\\") + "). The commercials of "
-            "every station, loose or in a pack, can therefore play on any custom station. DJ announcements and "
-            "jingles stay with their own station."),
+          P("Each station has its own commercials", h2),
+          P("A station plays only its own commercials, like its DJ announcements and jingles: the plugin points "
+            "every custom station at its own " + C("Commercials") + " folder (the game itself would read one folder "
+            "for all the custom stations)."),
           P("Entering a city or going back to the region stops the song that is playing; the station then moves "
             "on to its next turn, so a DJ announcement or a commercial can follow a song that was cut short. This "
             "is the game's behaviour."),
@@ -498,7 +497,24 @@ def build(out, screenshot):
                   "Put the loose MP3 files away once the pack is made: songs found both loose and in the pack would "
                   "play twice.",
                   "A " + C(".dat") + " file with songs in a station folder works too; " + C(".sc4radio") + " makes it "
-                  "clear what the file is."])
+                  "clear what the file is.",
+                  "The pack also stores the station name, used when sc4pac installs it (below)."])
+    s += [P("Sharing a station through sc4pac", h2),
+          P("sc4pac, the SimCity 4 package manager, installs each package into its own folder, such as "
+            + C("Plugins\\150-mods\\your-name.radio-jazz-fm.1.0.0.sc4pac\\") + ", and ships only DBPF files: a "
+            "station for sc4pac is therefore one " + C(".sc4radio") + " pack, with its DJ announcements, jingles and "
+            "commercials inside. The plugin finds the packs in these folders and names the stations after the name "
+            "stored in the pack, so the name stays the same when the package is updated."),
+          P("In the package's metadata, include the pack and depend on the plugin:", lead),
+          codeblock("subfolder: 150-mods\n"
+                    "dependencies:\n"
+                    "  - ulisse-wolf:sc4-radio-station\n"
+                    "assets:\n"
+                    "  - assetId: your-name-radio-jazz-fm\n"
+                    "    include:\n"
+                    '      - "/Jazz FM\\\\.sc4radio$"'),
+          box("A station installed by hand in " + C("085-radio-stations") + " wins over an sc4pac station with the "
+              "same name.", "note")]
 
     # 13
     s += [P("13. Troubleshooting", h1),
@@ -529,8 +545,9 @@ def build(out, screenshot):
                  ["DJ clips, jingles or commercials never play.",
                   "Check the log line <i>Station '...' lists: ...</i> for the number of clips, raise the chances "
                   "(chapter 9) or test at once with " + C("RadioClip") + " (chapter 10)."],
-                 ["Commercials from another station play.",
-                  "Normal: commercials are shared by all the custom stations (chapter 9)."],
+                 ["A station installed with sc4pac is missing.",
+                  "The log lists <i>Station '...' from sc4pac</i> for each pack found; a station with the same name "
+                  "in " + C("085-radio-stations") + " wins (chapter 12)."],
                  ["No music at all.",
                   "Turn the music on in the dialog or in the game's Audio Options and raise the music volume."],
                  ["Accents in names look wrong.",

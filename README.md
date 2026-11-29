@@ -15,7 +15,7 @@ folder of MP3 files.
 The idea comes from [ExtendedRadio](https://github.com/AlphaGaming7780/ExtendedRadio) for Cities: Skylines II. The
 plugin is built on the [gzcom-dll](https://github.com/SC4SDK/gzcom-dll) SDK.
 
-> **Status:** version 1.2.0, tested in game with SimCity 4 Deluxe 1.1.641 (Steam), station packs included. Bug
+> **Status:** version 1.3.0, tested in game with SimCity 4 Deluxe 1.1.641 (Steam), station packs included. Bug
 > reports are welcome.
 >
 > **New to custom stations?** Read the manual [Creating a Radio Station](docs/Creating-a-Radio-Station.pdf) (PDF).
@@ -79,7 +79,7 @@ plugin is built on the [gzcom-dll](https://github.com/SC4SDK/gzcom-dll) SDK.
    button.
 3. Start the game. `SC4RadioStation.log` appears next to the DLL and lists the stations it found:
    ```
-   SC4Radio-Station 1.2.0
+   SC4Radio-Station 1.3.0
    Station packs (.sc4radio): enabled
    Radio directory: C:\...\SimCity 4 Deluxe Edition\Radio\
    Station 1: 'Mayor' (id kmay)
@@ -202,10 +202,46 @@ Nothing is extracted or copied: the songs play straight from the pack. At startu
 edit or share it. DJ, jingles and commercials get the same playlist in the folders the game reads them from: the game
 builds them as `DJ\<language>\`, `Jingle\<language>\` and `Commercials\<language>\` inside the station folder,
 so the plugin reads the folders from the loaded station and creates them, hidden, only when the pack has such clips.
-As in the game, commercials are shared: the game reads them from one folder for all the custom stations
-(`085-radio-stations\Commercials\<language>\`), so every station plays the commercials of every pack. A `.dat` file with songs in a station folder works too.
+Each station plays only its own commercials: the plugin points every custom station at its own
+`Commercials\<language>\` folder (the game would read one folder for all the custom stations). A `.dat` file with
+songs in a station folder works too.
+
+The pack also stores the station name (the folder name when the pack is made). It is used for stations installed
+by sc4pac, whose folder has another name (see below).
 
 The format is a DBPF 1.0 archive with the songs stored uncompressed (see [`src/StationPack.h`](src/StationPack.h)).
+
+### Distributing a station with sc4pac
+
+> **New in 1.3.0.**
+
+sc4pac installs a package into `Plugins\<NNN-folder>\<group>.<name>.<version>.sc4pac\` and only ships DBPF files
+without checksums, so a station for sc4pac is a single `.sc4radio` pack. The plugin finds the packs in the
+`.sc4pac` folders of every Plugins subfolder and loads them as stations:
+
+- the station is named after the name stored in the pack (`make_station_dat.py` and SC4 Modding Suite write it),
+  else after the `.sc4radio` file name, so the name does not change with the package version;
+- the hidden `.id` file and playlists go into the package folder; sc4pac replaces that folder on every update and
+  the plugin writes them again at the next start;
+- DJ announcements, jingles and commercials must be inside the pack; they play like in any other station;
+- a station installed by hand in `085-radio-stations` wins over an sc4pac one with the same name.
+
+Example metadata for a station package (`150-mods` is one of the subfolders the sc4pac Main channel accepts):
+
+```yaml
+group: your-name
+name: radio-jazz-fm
+version: "1.0.0"
+subfolder: 150-mods
+dependencies:
+  - ulisse-wolf:sc4-radio-station
+assets:
+  - assetId: your-name-radio-jazz-fm
+    include:
+      - "/Jazz FM\\.sc4radio$"
+info:
+  summary: Jazz FM, a radio station for SC4Radio-Station
+```
 
 ## Languages
 
@@ -365,13 +401,13 @@ To release, merge `staging` into `master`, then tag the merge commit and push th
 
 ```sh
 git checkout master && git merge staging && git push origin master
-git tag v1.2.0 && git push origin v1.2.0
+git tag v1.3.0 && git push origin v1.3.0
 ```
 
 Anyone can check a download:
 
 ```sh
-gh attestation verify SC4RadioStation-v1.2.0-win32.zip --repo UlisseWolf/SC4Radio-Station \
+gh attestation verify SC4RadioStation-v1.3.0-win32.zip --repo UlisseWolf/SC4Radio-Station \
   --deny-self-hosted-runners --signer-repo memo33/sc4-dll-actions \
   --signer-digest c7aa3d2d748a9bd52a573a79f1f6ba78dde6f25f
 ```
@@ -405,7 +441,7 @@ Dependabot proposes updates of the actions to `master` once a month.
 | Songs play twice in a pack station | Remove the loose MP3 files once the pack is made. |
 | DJ clips, jingles or commercials never play | They play only when their turn comes and their chance wins: raise `DJChance` / `JingleChance` / `CommercialChance` (100 = every time), or lower `MusicChance`. With `DebugCheats=true`, `RadioClip DJ` (or `Jingle`, `Commercial`) plays one at once, and the startup line `Station '…' lists: …` in the log says how many clips each station has. |
 | A clip interrupts a song | Entering a city or going back to the region stops the song; the station then plays its next turn, which can be a clip. This is the game's behaviour. |
-| Commercials of another station play | Commercials are shared by all the custom stations, as in the game (`085-radio-stations\Commercials\<language>\`). |
+| An sc4pac station is missing | The log lists `Station '…' from sc4pac: …` for each pack found in a `.sc4pac` folder; the pack must be directly in the package folder. A station with the same name in `085-radio-stations` wins. |
 
 ## Contributing
 

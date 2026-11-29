@@ -3,6 +3,17 @@
 All notable changes to SC4Radio-Station are listed here, newest first. Versions follow
 [Semantic Versioning](https://semver.org).
 
+## 1.3.0
+
+- Stations installed by **sc4pac**: the plugin finds `.sc4radio` packs in the `.sc4pac` package folders of every
+  Plugins subfolder (`Plugins\<NNN-folder>\<package>.sc4pac\`) and loads them as stations, with their DJ
+  announcements, jingles, commercials and logo. The hidden `.id` file and playlists go into the package folder and are
+  written again after an update. A station installed by hand in `085-radio-stations` wins over one with the same name.
+- Packs store the **station name** (new entry `0x5AD10CA7`, written by `make_station_dat.py` and SC4 Modding Suite),
+  used for sc4pac stations; without it, the `.sc4radio` file name.
+- **Each station has its own commercials**: every custom station reads `<station>\Commercials\<language>\` instead
+  of the folder the game shares between all custom stations; the old shared playlist is removed.
+
 ## 1.2.0
 
 - The game's own stations get a name and a logo: **Genesis Wave FM** (Region) and **City Hall FM** (Mayor), with

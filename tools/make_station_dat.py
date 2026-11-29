@@ -18,6 +18,8 @@ src/StationPack.h:
     0x5AD10CA5 / 0x5AD10CA3 / n..   jingles
     0x5AD10CA6 / 0x5AD10CA3 / n..   commercials   (instances unique across the four kinds)
     0x5AD10CA1 / 0x5AD10CA3 / 0     song list, UTF-8 lines "<instance hex>\\t<file name>"
+    0x5AD10CA7 / 0x5AD10CA3 / 0     the station name, UTF-8 (the folder name; used by
+                                    packs installed with sc4pac, whose folder has another name)
     0x5AD10CA2 / 0x5AD10CA3 / 0     the logo image
 """
 import argparse
@@ -29,6 +31,7 @@ from pathlib import Path
 TYPE_SONG = 0x5AD10CA0
 TYPE_SONG_LIST = 0x5AD10CA1
 TYPE_LOGO = 0x5AD10CA2
+TYPE_STATION_NAME = 0x5AD10CA7
 GROUP = 0x5AD10CA3
 # (type, subfolder, label): the subfolders are the ones the game's radio reads
 CLIP_KINDS = [(0x5AD10CA4, "DJ", "DJ"), (0x5AD10CA5, "Jingle", "jingles"), (0x5AD10CA6, "Commercials", "commercials")]
@@ -117,6 +120,7 @@ def main():
         sub = subfolder(folder, name)
         add(type_, mp3_files(sub) if sub else [], label)
     entries.append((TYPE_SONG_LIST, GROUP, 0, ("\n".join(lines) + "\n").encode("utf-8")))
+    entries.append((TYPE_STATION_NAME, GROUP, 0, station.encode("utf-8")))
 
     logo = find_logo(folder)
     if logo:

@@ -519,17 +519,14 @@ bool RadioHook::ReloadStations()
 	return reinterpret_cast<LoadStationsFn>(kLoadStationsAddr)(service, nullptr);
 }
 
-int RadioHook::LoadStationsFrom(const std::string& rawDir)
+int RadioHook::LoadStationsFrom(const std::vector<std::string>& dirs)
 {
-	if (!g_ready || rawDir.empty()) return 0;
+	if (!g_ready || dirs.empty()) return 0;
 	if (*reinterpret_cast<uintptr_t*>(kStationsSubdirPtr) != kStationsSubdirStr ||
 		*reinterpret_cast<uintptr_t*>(kMusicSubdirPtr) != kMusicSubdirStr) {
 		Logger::Write("Custom stations disabled: unexpected station loader data");
 		return 0;
 	}
-
-	std::string dir = rawDir;
-	if (dir.back() != '\\' && dir.back() != '/') dir += '\\';
 
 	// The game's own stations, normally loaded already by the radio's Init.
 	if (GetStationCount() == 0) ReloadStations();
@@ -545,26 +542,31 @@ int RadioHook::LoadStationsFrom(const std::string& rawDir)
 	uint32_t currentIndex;
 	if (GetCurrentStation(currentIndex) && currentIndex < gameStations.size()) current = gameStations[currentIndex];
 
-	// Run the loader on <dir> with the two path parts emptied.
+	// Run the loader on each dir with the two path parts emptied. Each run
+	// starts with RemoveAllStations(true): the stations of the previous runs
+	// survive through our references.
 	const std::string gameDir = GetRadioDirectory();
 	static const char kEmpty[] = "";
 	auto setDir = Slot<SetRadioDirectoryFn>(kSlotSetRadioDirectory);
-	setDir(g_radio, nullptr, cRZBaseString(dir.c_str()));
-	*reinterpret_cast<const char**>(kStationsSubdirPtr) = kEmpty;
-	*reinterpret_cast<const char**>(kMusicSubdirPtr) = kEmpty;
-	ReloadStations();
-	*reinterpret_cast<uintptr_t*>(kStationsSubdirPtr) = kStationsSubdirStr;
-	*reinterpret_cast<uintptr_t*>(kMusicSubdirPtr) = kMusicSubdirStr;
-	setDir(g_radio, nullptr, cRZBaseString(gameDir.c_str()));
-
 	std::vector<void*> customStations;
-	for (uint32_t i = 0; i < GetStationCount(); ++i) {
-		void* station = Slot<GetStationByIndexFn>(kSlotGetStationByIndex)(g_radio, nullptr, i);
-		if (station) {
-			StationAddRef(station);
-			customStations.push_back(station);
+	for (std::string dir : dirs) {
+		if (dir.empty()) continue;
+		if (dir.back() != '\\' && dir.back() != '/') dir += '\\';
+		setDir(g_radio, nullptr, cRZBaseString(dir.c_str()));
+		*reinterpret_cast<const char**>(kStationsSubdirPtr) = kEmpty;
+		*reinterpret_cast<const char**>(kMusicSubdirPtr) = kEmpty;
+		ReloadStations();
+		*reinterpret_cast<uintptr_t*>(kStationsSubdirPtr) = kStationsSubdirStr;
+		*reinterpret_cast<uintptr_t*>(kMusicSubdirPtr) = kMusicSubdirStr;
+		for (uint32_t i = 0; i < GetStationCount(); ++i) {
+			void* station = Slot<GetStationByIndexFn>(kSlotGetStationByIndex)(g_radio, nullptr, i);
+			if (station) {
+				StationAddRef(station);
+				customStations.push_back(station);
+			}
 		}
 	}
+	setDir(g_radio, nullptr, cRZBaseString(gameDir.c_str()));
 
 	// Game stations first, then the custom ones. AddStation takes over our references.
 	Slot<RemoveAllStationsFn>(kSlotRemoveAllStations)(g_radio, nullptr, true);
@@ -707,6 +709,32 @@ bool RadioHook::GetClipFolders(uint32_t index, std::string folders[3])
 		folders[i].assign(begin, end);
 	}
 	return true;
+}
+
+bool RadioHook::UseStationCommercials(uint32_t index)
+{
+	if (!g_ready || index >= GetStationCount()) return false;
+	char* station = static_cast<char*>(Slot<GetStationByIndexFn>(kSlotGetStationByIndex)(g_radio, nullptr, index));
+	if (!station || *reinterpret_cast<uintptr_t*>(station) != kStationVTable) return false;
+	// Both folders are cRZString objects of the same class (vtable at +0, chars +4..+8).
+	const uintptr_t djVt = *reinterpret_cast<uintptr_t*>(station + 0xA0);
+	const uintptr_t adVt = *reinterpret_cast<uintptr_t*>(station + 0xBC);
+	if (!djVt || djVt != adVt) return false;
+	const char* begin = *reinterpret_cast<const char* const*>(station + 0xA0 + 4);
+	const char* end = *reinterpret_cast<const char* const*>(station + 0xA0 + 8);
+	if (!begin || end < begin || end - begin > 1024) return false;
+	const std::string dj(begin, end);
+	// <station>\DJ\[<language>\]  ->  <station>\Commercials\[<language>\]
+	std::string lower = dj;
+	for (char& c : lower) c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
+	const size_t at = lower.rfind("\\dj\\");
+	if (at == std::string::npos) return false;
+	const std::string commercials = dj.substr(0, at) + "\\Commercials\\" + dj.substr(at + 4);
+	// The game's cRZString implements cIGZString: FromChar copies the text.
+	reinterpret_cast<cIGZString*>(station + 0xBC)->FromChar(commercials.c_str());
+	const char* nb = *reinterpret_cast<const char* const*>(station + 0xBC + 4);
+	const char* ne = *reinterpret_cast<const char* const*>(station + 0xBC + 8);
+	return nb && ne > nb && std::string(nb, ne) == commercials;
 }
 
 bool RadioHook::GetListSizes(uint32_t index, size_t sizes[4])

@@ -27,7 +27,15 @@ namespace StationCatalog
 	// files or a station pack (.sc4radio, see StationPack) in it gets a hidden
 	// 4-character .id file (created, or renamed when
 	// it clashes with another station). Returns the number of custom stations.
+	// Also finds the station packs installed by sc4pac
+	// (<Plugins>\<NNN-folder>\<package>.sc4pac\*.sc4radio): the package folder
+	// gets the .id file and the playlists. Returns the number of custom stations.
 	int Scan(const std::string& gameRadioDir, const std::string& customDir);
+
+	// Folders the game's loader must read the custom stations from (see
+	// RadioHook::LoadStationsFrom): 085-radio-stations and the NNN folders
+	// that hold sc4pac station packages.
+	const std::vector<std::string>& LoaderDirs();
 
 	// Stations currently loaded by the game, in radio order.
 	std::vector<StationInfo> List();

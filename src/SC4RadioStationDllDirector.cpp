@@ -147,8 +147,8 @@ public:
 		const std::string customDir = UserPluginDirectory() + StationCatalog::kCustomFolderName + "\\";
 		const int customCount = StationCatalog::Scan(radioDir, customDir);
 		if (customCount > 0) {
-			const int loaded = RadioHook::LoadStationsFrom(customDir);
-			Logger::Write("Custom stations in %s: %d found, %d loaded", customDir.c_str(), customCount, loaded);
+			const int loaded = RadioHook::LoadStationsFrom(StationCatalog::LoaderDirs());
+			Logger::Write("Custom stations in %s and sc4pac packages: %d found, %d loaded", customDir.c_str(), customCount, loaded);
 		}
 
 		StationCatalog::PrepareClipPlaylists();

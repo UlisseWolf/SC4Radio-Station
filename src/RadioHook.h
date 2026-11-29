@@ -7,6 +7,7 @@
 #pragma once
 #include <cstdint>
 #include <string>
+#include <vector>
 #include "SongOrder.h"
 
 class cIGZFrameWork;
@@ -90,8 +91,16 @@ namespace RadioHook
 	// 2 = jingle, 3 = commercial. Returns false if the station has none.
 	bool PlayClipNow(int kind);
 
-	// Adds the stations in <dir>\<station>\ (audio files directly in the
-	// station folder, a *.id file for the name) after the game's own stations,
-	// using the game's loader. Returns the number of stations added.
-	int LoadStationsFrom(const std::string& dir);
+	// Adds the stations in <dir>\<station>\ for each dir (audio files directly
+	// in the station folder, a *.id file for the name) after the game's own
+	// stations, using the game's loader once per dir. Returns the number of
+	// stations added.
+	int LoadStationsFrom(const std::vector<std::string>& dirs);
+
+	// Gives a custom station its own commercials: the game builds the
+	// commercial folder from the loader's base folder, shared by every station
+	// loaded from it; this sets it to <station>\Commercials\ plus the same
+	// language folder as the station's DJ folder. The game re-reads the folder
+	// when the station is activated.
+	bool UseStationCommercials(uint32_t index);
 }

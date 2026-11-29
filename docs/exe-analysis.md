@@ -247,7 +247,12 @@ pointer. It checks the first bytes of `0x4F2230` and `0x4F22C0` before using the
   not read (first test: 0 DJ, 0 commercials).
 - Commercials are shared: their folder (+0xBC) is built from the loader's base folder (`[ebp+0x14]`, the radio
   folder, here `085-radio-stations\`) and not from the station folder, so all the custom stations read
-  `085-radio-stations\Commercials\<language>\`. The plugin merges the commercials of every pack there.
+  `085-radio-stations\Commercials\<language>\`. Since 1.3.0 the plugin gives every custom station its own folder:
+  it writes `<station>\Commercials\` + the DJ folder's language part into +0xBC with the game cRZString's
+  `cIGZString::FromChar` (same vtable as +0xA0); Activate (slot 7) runs Refresh, which re-reads the folder.
+- The loader can run several times (one base folder each, e.g. `085-radio-stations\` and `150-mods\` for sc4pac
+  packages): each run starts with `RemoveAllStations(true)`, so the plugin keeps a reference to the stations of
+  the previous runs and adds them all back after the game's own stations.
 - A station plays a kind of clip only if station slot 20 (`0x8D2EB0`) is true: the list is not empty and cIGZRadio
   slot 26 GetOption (`0x8D2BA3`) is true for 0 (DJ, byte +0x30), 1 (commercials, +0x31) or 2 (jingles). GetOption
   knows only 0, 1 and 3 (+0x32, language fallback), so jingles never play in the game; the options come from the

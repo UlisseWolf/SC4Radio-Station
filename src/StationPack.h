@@ -12,6 +12,9 @@
 //                                                       "<instance in hex>\t<file name>"
 //   (instances are unique across the four kinds)
 //   type kTypeLogo,     group kGroup, instance 0    : the logo image (PNG, JPEG, ...)
+//   type kTypeStationName, group kGroup, instance 0 : UTF-8 station name (optional; used for
+//                                                      packs installed by sc4pac, whose folder
+//                                                      name is not the station name)
 //
 // The game's radio only plays files, so each song gets a virtual path:
 //
@@ -36,6 +39,7 @@ namespace StationPack
 	constexpr uint32_t kTypeDJ = 0x5AD10CA4;
 	constexpr uint32_t kTypeJingle = 0x5AD10CA5;
 	constexpr uint32_t kTypeCommercial = 0x5AD10CA6;
+	constexpr uint32_t kTypeStationName = 0x5AD10CA7;
 
 	// Name of the hidden playlist the plugin writes in a station folder.
 	constexpr const char* kPlaylistName = "_sc4radio-station.m3u";
@@ -70,6 +74,14 @@ namespace StationPack
 
 	// True if a station folder has a pack (call PrepareStation first).
 	bool HasPack(const std::string& stationDir);
+
+	// Station name stored in the station's packs (Windows ANSI code page;
+	// empty if none). Call PrepareStation first.
+	std::string StationName(const std::string& stationDir);
+
+	// Removes the commercial playlist that versions up to 1.3.0 wrote in the
+	// shared <085-radio-stations>\Commercials\<language>\ folders.
+	void RemoveSharedCommercials(const std::string& customDir);
 
 	// Logo image of the station's packs (empty if none).
 	std::vector<uint8_t> LogoBytes(const std::string& stationDir);

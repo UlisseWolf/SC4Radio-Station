@@ -16,6 +16,7 @@ namespace
 		uint64_t modified = 0;
 		std::vector<StationPack::Song> songs;
 		uint32_t logoOffset = 0, logoSize = 0;
+		std::string stationName; // kTypeStationName, ANSI
 	};
 
 	// Filled at startup (PrepareStation), read-only afterwards: the game's
@@ -168,6 +169,13 @@ namespace
 						}
 						start = end + 1;
 					}
+				}
+				else if (e.type == StationPack::kTypeStationName && e.group == StationPack::kGroup && e.size > 0 && e.size < 1024) {
+					std::string text(e.size, '\0');
+					if (!ReadAt(file, e.offset, &text[0], e.size)) continue;
+					if (text.size() >= 3 && static_cast<unsigned char>(text[0]) == 0xEF) text.erase(0, 3); // BOM
+					while (!text.empty() && (text.back() == '\n' || text.back() == '\r' || text.back() == ' ' || text.back() == '\0')) text.pop_back();
+					pack.stationName = SafeName(Utf8ToAnsi(text));
 				}
 				else if (e.type == StationPack::kTypeLogo && e.group == StationPack::kGroup && e.size > 0 && pack.logoSize == 0) {
 					pack.logoOffset = e.offset;
@@ -360,6 +368,32 @@ bool StationPack::HasPack(const std::string& stationDir)
 		if (kv.second.stationDir == dir) return true;
 	}
 	return false;
+}
+
+std::string StationPack::StationName(const std::string& stationDir)
+{
+	const std::string dir = Lower(WithSlash(stationDir));
+	for (const auto& kv : g_packs) {
+		if (kv.second.stationDir == dir && !kv.second.stationName.empty()) return kv.second.stationName;
+	}
+	return std::string();
+}
+
+void StationPack::RemoveSharedCommercials(const std::string& customDir)
+{
+	const std::string shared = WithSlash(customDir) + "Commercials\\";
+	WIN32_FIND_DATAA fd;
+	HANDLE h = FindFirstFileA((shared + "*").c_str(), &fd);
+	if (h == INVALID_HANDLE_VALUE) return;
+	std::vector<std::string> folders;
+	do {
+		if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && std::strcmp(fd.cFileName, ".") && std::strcmp(fd.cFileName, "..")) {
+			folders.push_back(shared + fd.cFileName + "\\");
+		}
+	} while (FindNextFileA(h, &fd));
+	FindClose(h);
+	for (const std::string& f : folders) RemovePlaylist(f + kPlaylistName, f);
+	RemovePlaylist(shared + kPlaylistName, shared);
 }
 
 std::vector<uint8_t> StationPack::LogoBytes(const std::string& stationDir)
