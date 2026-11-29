@@ -156,6 +156,7 @@ public:
 		if (RadioHook::ApplySongOrder(settings.songOrder)) {
 			Logger::Write("Song order: %s", SongOrderName(settings.songOrder));
 		}
+		RadioHook::SetClipChances(settings.djChance, settings.jingleChance, settings.commercialChance);
 		StationCatalog::PrepareLogos();
 
 		if (!settings.station.empty()) {

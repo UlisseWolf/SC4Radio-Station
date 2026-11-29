@@ -211,6 +211,9 @@ own encoding, all converted to UTF-8 for the game's UI.
 Station=auto
 RememberStation=true
 SongOrder=track
+DJChance=default
+JingleChance=default
+CommercialChance=default
 ShowIcon=true
 IconX=-8
 IconY=8
@@ -221,6 +224,7 @@ IconY=8
 | `Station` | `auto` | Station locked at startup: folder name or 4-character id; `auto` keeps the game's behaviour. |
 | `RememberStation` | `true` | Saves the station chosen in the dialog or with the cheats to `Station`. |
 | `SongOrder` | `track` | `track`: songs by ID3 track number, else by the number at the start of the file name; `alphabetical`: by file name; `shuffle`: the game's random order. |
+| `DJChance`, `JingleChance`, `CommercialChance` | `default` | Chance, 0 to 100 %, that a station plays a DJ announcement, a jingle or a commercial when its turn comes between songs. `default` keeps the game's values: 50, 10 and 10. 0 = never, 100 = every time. |
 | `ShowIcon` | `true` | Shows the radio button over the game window. |
 | `IconX`, `IconY` | `-8`, `8` | Button position in pixels from the left / top edge of the game window; a negative value is measured from the right / bottom edge. |
 

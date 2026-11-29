@@ -385,6 +385,12 @@ def build(out, screenshot):
           P("Put the audio files directly in each subfolder, with the same formats as the songs. If a subfolder is "
             "missing or empty, the station plays only music. The song order of chapter 6 also applies inside each "
             "subfolder."),
+          P("How often they play", h2),
+          P("Between songs the station decides at random whether to play a clip: a DJ announcement with a 50 % "
+            "chance when its turn comes, a jingle or a commercial with 10 %. Change these values in "
+            + C("SC4RadioStation.ini") + " with " + C("DJChance") + ", " + C("JingleChance") + " and "
+            + C("CommercialChance") + " (0 = never, 100 = every time, " + C("default") + " = the game's value). "
+            "They apply to every station."),
           box("Keep clips short (5 to 30 seconds) and at the same loudness as the songs, so that they do not "
               "interrupt the music too much.", "tip")]
 

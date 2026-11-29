@@ -65,6 +65,12 @@ namespace RadioHook
 	// Shuffle: the game's behaviour.
 	bool ApplySongOrder(SongOrder order);
 
+	// Chances (0-100 %, -1 = keep the game's) that a station plays a DJ
+	// announcement, a jingle or a commercial when its turn comes. They are
+	// constants in the station's tick (0x8D2CFD: rand() % 100 < 50 / 10 / 10).
+	// Returns false if the code is not the expected one.
+	bool SetClipChances(int dj, int jingle, int commercial);
+
 	// Adds the stations in <dir>\<station>\ (audio files directly in the
 	// station folder, a *.id file for the name) after the game's own stations,
 	// using the game's loader. Returns the number of stations added.

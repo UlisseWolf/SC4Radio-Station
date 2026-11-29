@@ -227,3 +227,7 @@ pointer. It checks the first bytes of `0x4F2230` and `0x4F22C0` before using the
   segment from its format: music, DJ (played with 50 % chance at its turn), then types 2 and 3 (10 % each). The
   plugin writes the DJ, jingle and commercial playlists of a pack in hidden `DJ\`, `Jingle\` and `Commercials\`
   subfolders.
+- The chances are `cmp edx, imm8` after `rand() % 100` in the tick: music again `0x8D2D74` (75), DJ `0x8D2DCB`
+  (50), jingle `0x8D2DF2` (10), commercial `0x8D2E15` (10). Segment types in PlayNext `0x8D4127`: 1 = DJ (list
+  +0xB4), 2 = jingle (+0xD0), 3 = commercials (+0xEC). The plugin writes `DJChance`, `JingleChance` and
+  `CommercialChance` into the last three immediates.

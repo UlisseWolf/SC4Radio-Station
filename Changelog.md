@@ -9,6 +9,8 @@ All notable changes to SC4Radio-Station are listed here, newest first. Versions 
   files, including DJ announcements, jingles and commercials. The songs play straight from the pack through the
   game's MP3 reader: nothing is extracted. New script
   `tools/make_station_dat.py` to create a pack from a station folder.
+- New settings `DJChance`, `JingleChance` and `CommercialChance` (0-100 %): how often a station plays a DJ
+  announcement, a jingle or a commercial when its turn comes; `default` keeps the game's 50 / 10 / 10.
 - Changing station (dialog, cheats, Automatic) starts the new station's next song at once, instead of waiting for
   the station's own schedule, which could leave minutes of silence.
 - Song names are compared by their file name only, also for playlist entries with a full path.

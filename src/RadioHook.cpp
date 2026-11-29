@@ -573,3 +573,35 @@ bool RadioHook::ApplySongOrder(SongOrder order)
 	}
 	return true;
 }
+
+bool RadioHook::SetClipChances(int dj, int jingle, int commercial)
+{
+	// "cmp edx, imm8" after rand() % 100 in the station tick, with the game's value.
+	struct Site { uintptr_t addr; uint8_t original; int value; const char* name; };
+	const Site sites[] = {
+		{ 0x008D2DCB, 0x32, dj, "DJ" },
+		{ 0x008D2DF2, 0x0A, jingle, "jingles" },
+		{ 0x008D2E15, 0x0A, commercial, "commercials" },
+	};
+	for (const Site& s : sites) {
+		const uint8_t* p = reinterpret_cast<const uint8_t*>(s.addr);
+		if (p[0] != 0x83 || p[1] != 0xFA || (p[2] != s.original && p[2] > 100)) {
+			Logger::Write("Clip chances: unexpected code at %08X, game values kept", static_cast<unsigned>(s.addr));
+			return false;
+		}
+	}
+	for (const Site& s : sites) {
+		uint8_t* imm = reinterpret_cast<uint8_t*>(s.addr) + 2;
+		const uint8_t value = static_cast<uint8_t>(s.value < 0 ? s.original : s.value > 100 ? 100 : s.value);
+		if (*imm == value) continue;
+		DWORD old;
+		if (!VirtualProtect(imm, 1, PAGE_EXECUTE_READWRITE, &old)) return false;
+		*imm = value;
+		VirtualProtect(imm, 1, old, &old);
+		FlushInstructionCache(GetCurrentProcess(), imm, 1);
+	}
+	Logger::Write("Clip chances: DJ %d%%, jingles %d%%, commercials %d%%",
+		reinterpret_cast<const uint8_t*>(sites[0].addr)[2], reinterpret_cast<const uint8_t*>(sites[1].addr)[2],
+		reinterpret_cast<const uint8_t*>(sites[2].addr)[2]);
+	return true;
+}
