@@ -72,7 +72,7 @@ jobs:
         $dll = 'build/Release/SC4RadioStation.dll'
         if (-not (Test-Path $dll)) { throw "$dll is missing" }
         $out = New-Item -ItemType Directory -Force -Path release-package
-        Copy-Item $dll, SC4RadioStation.dat, SC4RadioStation.ini, README.md, Changelog.md, LICENSE -Destination $out
+        Copy-Item $dll, SC4RadioStation.dat, SC4RadioStation.ini, docs/Creating-a-Radio-Station.pdf, README.md, Changelog.md, LICENSE -Destination $out
         Copy-Item vendor/gzcom-dll/LICENSE (Join-Path $out 'LICENSE-gzcom-dll')
         # LF line endings, so sha256sum -c reads it on any system.
         $sums = Get-ChildItem -File $out | Get-FileHash -Algorithm SHA256 |
