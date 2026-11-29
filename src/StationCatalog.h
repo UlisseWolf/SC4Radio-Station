@@ -1,7 +1,7 @@
 // SC4Radio-Station - maps the game's 4-character station names to folders:
 // the game's own stations in <SC4>\Radio\Stations\ and the custom stations,
-// every folder below Plugins with a .sc4radio pack (installed by hand or by
-// sc4pac).
+// the folders of <Plugins>\160-radio-stations\ with a .sc4radio pack
+// (installed by hand or by sc4pac).
 #pragma once
 #include "RadioHook.h"
 #include <string>
@@ -20,11 +20,15 @@ struct StationInfo
 
 namespace StationCatalog
 {
+	// The only folder of Plugins the custom stations are read from (even number:
+	// sc4pac can install station packages there; files put there by hand stay).
+	constexpr const char* kStationsFolderName = "160-radio-stations";
+
 
 	// Reads the folder names of the game's stations (<gameRadioDir>\Stations\*)
-	// and finds the custom stations: every folder below pluginsDir (up to four
-	// levels) with a .sc4radio pack (see StationPack), such as
-	// Plugins\075-my-plugins\Jazz FM\ or Plugins\150-mods\<package>.sc4pac\.
+	// and finds the custom stations: every folder of
+	// <pluginsDir>\160-radio-stations\ with a .sc4radio pack (see StationPack),
+	// such as 160-radio-stations\Jazz FM\ or 160-radio-stations\<package>.sc4pac\.
 	// Each gets a hidden 4-character .id file and the hidden playlists. The
 	// station is named after the name stored in the pack, else the .sc4radio
 	// file. Returns the number of custom stations.

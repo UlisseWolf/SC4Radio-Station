@@ -5,13 +5,13 @@ All notable changes to SC4Radio-Station are listed here, newest first. Versions 
 
 ## 1.3.0
 
-- **A custom station is a `.sc4radio` pack in any folder below Plugins**, installed by hand (for example
-  `Plugins\075-my-plugins\Jazz FM\Jazz FM.sc4radio`) or by **sc4pac** (`Plugins\150-mods\<package>.sc4pac\`).
+- **Custom stations live in `Plugins\160-radio-stations`**, one `.sc4radio` pack per subfolder, installed by hand
+  (`160-radio-stations\Jazz FM\Jazz FM.sc4radio`) or by **sc4pac** (`160-radio-stations\<package>.sc4pac\`).
+  Stations in any other folder are not read.
   The `085-radio-stations` folder and stations of loose MP3 files are gone: make a pack of an old station with
   `make_station_dat.py`; the log names the old folders that are no longer loaded, and the plugin removes its old
   hidden files from them.
-- The plugin runs the game's station loader once for each folder that holds station folders, and keeps the stations of
-  every run. The hidden `.id` file and playlists go next to each pack (sc4pac replaces the package folder on update;
+- The hidden `.id` file and playlists go next to each pack (sc4pac replaces the package folder on update;
   they are written again at the next start).
 - Packs store the **station name** (new entry `0x5AD10CA7`, written by `make_station_dat.py` and SC4 Modding Suite),
   so a station keeps its name and 4-character id wherever it is installed; without it, the `.sc4radio` file name.

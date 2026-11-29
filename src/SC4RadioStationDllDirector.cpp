@@ -148,10 +148,10 @@ public:
 		const int customCount = StationCatalog::Scan(radioDir, pluginsDir);
 		if (customCount > 0) {
 			const int loaded = RadioHook::LoadStationsFrom(StationCatalog::LoaderDirs());
-			Logger::Write("Custom stations (.sc4radio packs in %s): %d found, %d loaded", pluginsDir.c_str(), customCount, loaded);
+			Logger::Write("Custom stations in %s%s\\: %d found, %d loaded", pluginsDir.c_str(), StationCatalog::kStationsFolderName, customCount, loaded);
 		}
 		else {
-			Logger::Write("No custom stations: put a .sc4radio pack in a folder of %s", pluginsDir.c_str());
+			Logger::Write("No custom stations: put each .sc4radio pack in its own folder of %s%s\\", pluginsDir.c_str(), StationCatalog::kStationsFolderName);
 		}
 
 		StationCatalog::PrepareClipPlaylists();

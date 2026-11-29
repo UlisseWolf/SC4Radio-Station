@@ -226,15 +226,6 @@ namespace
 
 namespace
 {
-	// Folders below Plugins that hold a .sc4radio pack (depth-first, hidden folders
-	// skipped: they are the plugin's own DJ\, Jingle\, Commercials\ folders).
-	void FindPackFolders(const std::string& dir, int depth, std::vector<std::string>& out)
-	{
-		if (!FirstMatch(dir + "*.sc4radio").empty()) out.push_back(dir);
-		if (depth == 0) return;
-		for (const std::string& sub : SubFolders(dir)) FindPackFolders(dir + sub + "\\", depth - 1, out);
-	}
-
 	std::string ParentFolder(std::string dir)
 	{
 		if (!dir.empty()) dir.pop_back();
@@ -259,17 +250,26 @@ int StationCatalog::Scan(const std::string& gameRadioDir, const std::string& plu
 		g_folders.push_back({ folder, id, gameStations + folder + "\\", true });
 	}
 
-	// Custom stations: every folder below Plugins with a .sc4radio pack, installed
-	// by hand (e.g. Plugins\075-my-plugins\Jazz FM\) or by sc4pac
-	// (Plugins\150-mods\<package>.sc4pac\). The station is named after the name
-	// stored in the pack, else the .sc4radio file; the first one found wins.
+	// Custom stations: the folders of Plugins\\160-radio-stations\\ with a .sc4radio
+	// pack, installed by hand (160-radio-stations\\Jazz FM\\) or by sc4pac
+	// (160-radio-stations\\<package>.sc4pac\\). Stations anywhere else are not read.
+	// The station is named after the name stored in the pack, else the .sc4radio
+	// file; the first one found wins.
 	const std::string plugins = WithSlash(pluginsDir);
 	g_customDir = plugins;
-	if (!FirstMatch(plugins + "*.sc4radio").empty()) {
-		Logger::Write("A .sc4radio pack directly in %s is ignored: put it in a subfolder (e.g. 075-my-plugins\\<Station>\\)", plugins.c_str());
+	const std::string radioFolder = plugins + kStationsFolderName + "\\";
+	if (!DirExists(radioFolder) && CreateDirectoryA(radioFolder.c_str(), nullptr)) {
+		Logger::Write("Created %s for custom stations", radioFolder.c_str());
+	}
+	if (!FirstMatch(radioFolder + "*.sc4radio").empty()) {
+		Logger::Write("A .sc4radio pack directly in %s is ignored: put each pack in its own folder (%s<Station>\\)", radioFolder.c_str(), radioFolder.c_str());
 	}
 	std::vector<std::string> dirs;
-	for (const std::string& sub : SubFolders(plugins)) FindPackFolders(plugins + sub + "\\", 3, dirs);
+	for (const std::string& sub : SubFolders(radioFolder)) {
+		const std::string dir = radioFolder + sub + "\\";
+		if (!FirstMatch(dir + "*.sc4radio").empty()) dirs.push_back(dir);
+		else if (HasAudio(dir)) Logger::Write("Folder '%s' has no .sc4radio pack: ignored (make one with make_station_dat.py)", sub.c_str());
+	}
 
 	int count = 0;
 	std::set<std::string> bases;

@@ -188,15 +188,16 @@ def build(out, screenshot):
                 "Make the station pack: run " + C('python make_station_dat.py "C:\\Music\\Jazz FM"') + " (the "
                 "script is in the plugin's download), or use <b>RADIO PACK...</b> in SC4 Modding Suite. You get "
                 + C("dist\\Jazz FM\\Jazz FM.sc4radio") + ".",
-                "Copy the " + C("Jazz FM") + " folder with the pack into a folder of your Plugins folder, for "
-                "example " + C("Documents\\SimCity 4\\Plugins\\075-my-plugins") + ".",
+                "Copy the " + C("Jazz FM") + " folder with the pack into "
+                + C("Documents\\SimCity 4\\Plugins\\160-radio-stations") + " (the plugin creates this folder at "
+                "the first start, or create it yourself).",
                 "Start SimCity 4, open a region or a city, click the radio button in the top-right corner of the "
                 "game window and choose <b>Jazz FM</b> in the station list. Click <b>Accept</b>."])
     s += [Spacer(1, 4), codeblock("Documents\\SimCity 4\\Plugins\\\n"
                                   "├── SC4RadioStation.dll\n"
                                   "├── SC4RadioStation.dat\n"
                                   "├── SC4RadioStation.ini\n"
-                                  "└── 075-my-plugins\\\n"
+                                  "└── 160-radio-stations\\\n"
                                   "    └── Jazz FM\\\n"
                                   "        └── Jazz FM.sc4radio")]
     if screenshot:
@@ -211,29 +212,30 @@ def build(out, screenshot):
 
     # 3
     s += [CondPageBreak(70 * mm), P("3. Where stations live", h1),
-          P("A custom station is a " + C(".sc4radio") + " pack in <b>any folder below your Plugins folder</b>. "
-            "The plugin looks through the subfolders of Plugins (four levels deep) at every start."),
-          codeblock("Documents\\SimCity 4\\Plugins\\\n"
-                    "├── 075-my-plugins\\\n"
-                    "│   ├── Jazz FM\\Jazz FM.sc4radio          <- a station installed by hand\n"
-                    "│   └── Rock City\\Rock City.sc4radio      <- another one\n"
-                    "└── 150-mods\\\n"
-                    "    └── someone.radio-80s.1.0.0.sc4pac\\\n"
-                    "        └── 80s Hits.sc4radio            <- installed by sc4pac"),
+          P("Every custom station is a " + C(".sc4radio") + " pack in its own subfolder of "
+            + C("160-radio-stations") + ", in your <b>user</b> Plugins folder. The plugin looks for stations there "
+            "and nowhere else."),
+          codeblock("Documents\\SimCity 4\\Plugins\\160-radio-stations\\\n"
+                    "├── Jazz FM\\Jazz FM.sc4radio                  <- installed by hand\n"
+                    "├── Rock City\\Rock City.sc4radio              <- another one\n"
+                    "└── someone.radio-80s.1.0.0.sc4pac\\\n"
+                    "    └── 80s Hits.sc4radio                      <- installed by sc4pac"),
           P("Rules", h2)]
-    s += bullets(["Put each pack in <b>its own folder</b>: the plugin writes a hidden " + C(".id") + " file and "
-                  "hidden playlists next to it. A pack directly in the Plugins folder is ignored (the log says so).",
+    s += bullets(["Put each pack in <b>its own folder</b>, directly in " + C("160-radio-stations") + ": the plugin "
+                  "writes a hidden " + C(".id") + " file and hidden playlists next to it. A pack directly in "
+                  + C("160-radio-stations") + ", or one folder deeper, is not read.",
+                  "Packs in any other folder of Plugins are not read.",
                   "The station is named after the name stored in the pack (the folder name when the pack was "
-                  "made), wherever the pack is installed.",
+                  "made), whatever the name of its folder.",
                   "If two packs have the same station name, the first one found wins; the log names the other one.",
                   "There is no limit on the number of stations; each one adds an entry to the station list."])
-    s += [P("Which folder?", h2),
-          P("<b>sc4pac</b>, the SimCity 4 plugin manager, uses folders with an even number for the packages it "
-            "installs, and leaves files you install by hand alone. A folder with an odd number, such as "
-            + C("075-my-plugins") + ", is a good place for your own stations."),
+    s += [P("Why 160?", h2),
+          P("<b>sc4pac</b>, the SimCity 4 plugin manager, installs packages into folders with an even number, and "
+            "leaves the files you put there by hand alone. With an even number, " + C("160-radio-stations") + " can "
+            "hold both your own stations and station packages installed by sc4pac (chapter 11)."),
           box("Up to version 1.2.0 stations were folders of loose MP3 files in " + C("085-radio-stations") + ". "
-              "Make a pack of each one with " + C("make_station_dat.py") + " (chapter 12); the log names the old "
-              "folders that are no longer loaded.", "note"),
+              "Make a pack of each one with " + C("make_station_dat.py") + " (chapter 12) and put it in "
+              + C("160-radio-stations") + "; the log names the old folders that are no longer loaded.", "note"),
           box("The game's own stations, <i>Region</i> and <i>Mayor</i>, stay in the game folder "
               "(" + C("SimCity 4\\Radio\\Stations") + ") and keep working as before.", "note")]
 
@@ -415,8 +417,8 @@ def build(out, screenshot):
     s += [P("Reading the log", h2),
           P("At each start the plugin writes " + C("SC4RadioStation.log") + " next to the DLL. For a working "
             "station you should find lines like these:", lead),
-          codeblock("Station 'Jazz FM': C:\\Users\\...\\Plugins\\075-my-plugins\\Jazz FM\\Jazz FM.sc4radio\n"
-                    "Custom stations (.sc4radio packs in C:\\...\\Plugins\\): 1 found, 1 loaded\n"
+          codeblock("Station 'Jazz FM': C:\\Users\\...\\Plugins\\160-radio-stations\\Jazz FM\\Jazz FM.sc4radio\n"
+                    "Custom stations in C:\\...\\Plugins\\160-radio-stations\\: 1 found, 1 loaded\n"
                     "Station 3: 'Jazz FM' (id jazz)\n"
                     "Song order: track"),
           P("Station controls", h2),
@@ -459,21 +461,25 @@ def build(out, screenshot):
                   "the licence of the music.",
                   "Make sure you have the right to distribute every file (see chapter 4)."])
     s += [P("Installing a shared station", h2),
-          P("Extract the archive into a folder of " + C("Documents\\SimCity 4\\Plugins") + ", for example "
-            + C("075-my-plugins") + ", then restart the game. Nothing else needs to be configured."),
+          P("Extract the archive into " + C("Documents\\SimCity 4\\Plugins\\160-radio-stations") + ", so that "
+            "the pack ends up in " + C("160-radio-stations\\<Station>\\") + ", then restart the game. Nothing else "
+            "needs to be configured."),
           P("Sharing a station through sc4pac", h2),
           P("sc4pac installs each package into its own folder, such as "
-            + C("Plugins\\150-mods\\your-name.radio-jazz-fm.1.0.0.sc4pac\\") + ", and ships DBPF files: the "
+            + C("Plugins\\160-radio-stations\\your-name.radio-jazz-fm.1.0.0.sc4pac\\") + ", and ships DBPF files: the "
             + C(".sc4radio") + " pack, with its clips and logo inside, is exactly what it needs. The station keeps "
             "the name stored in the pack when the package is updated."),
           P("In the package's metadata, include the pack and depend on the plugin:", lead),
-          codeblock("subfolder: 150-mods\n"
+          codeblock("subfolder: 160-radio-stations\n"
                     "dependencies:\n"
                     "  - ulisse-wolf:sc4-radio-station\n"
                     "assets:\n"
                     "  - assetId: your-name-radio-jazz-fm\n"
                     "    include:\n"
-                    '      - "/Jazz FM\\\\.sc4radio$"')]
+                    '      - "/Jazz FM\\\\.sc4radio$"'),
+          box("The sc4pac Main channel accepts only the subfolders on its list, which does not include "
+              + C("160-radio-stations") + " yet: it has to be added there first, or a separate channel can declare "
+              "it.", "note")]
 
     # 12
     s += [CondPageBreak(70 * mm), P("12. Making the station pack", h1),
@@ -506,8 +512,8 @@ def build(out, screenshot):
     s += [P("13. Troubleshooting", h1),
           table([["Problem", "Cause and solution"],
                  ["The station is not in the list.",
-                  "Check that the " + C(".sc4radio") + " pack is in its own folder below Plugins (not directly in "
-                  "Plugins) and restart the game. The log lists <i>Station '...': path</i> for each pack found."],
+                  "Check that the " + C(".sc4radio") + " pack is in its own folder directly in "
+                  + C("Plugins\\160-radio-stations") + " and restart the game. The log lists <i>Station '...': path</i> for each pack found."],
                  ["Log: <i>a station with this name was found first, ignored</i>.",
                   "Two packs have the same station name. Remove one, or change the name (chapter 5)."],
                  ["Log: <i>loose audio files are no longer a station</i>.",
@@ -545,7 +551,7 @@ def build(out, screenshot):
              ["☐", "A square " + C("logo.png") + " is in the station folder (optional)."],
              ["☐", "Optional " + C("DJ\\") + ", " + C("Jingle\\") + ", " + C("Commercials\\") + " subfolders contain "
                    "short clips."],
-             ["☐", "The pack is made, and its folder is in a folder of " + C("Documents\\SimCity 4\\Plugins") + "."],
+             ["☐", "The pack is made, and its folder is in " + C("Documents\\SimCity 4\\Plugins\\160-radio-stations") + "."],
              ["☐", "The game was restarted, and the log lists the station."],
              ["☐", "The station plays in the dialog, and Skip Song follows the expected order."],
              ["☐", "For sharing: the folder from " + C("dist") + " zipped, or the pack in an sc4pac package; "

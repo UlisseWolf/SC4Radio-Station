@@ -44,7 +44,7 @@ plugin is built on the [gzcom-dll](https://github.com/SC4SDK/gzcom-dll) SDK.
 
 - **Lock a station.** The station you choose keeps playing in the region view and in every city; the game's automatic
   switching is redirected to it.
-- **Custom stations without configuration.** A station is one `.sc4radio` file anywhere in your Plugins folder,
+- **Custom stations without configuration.** A station is one `.sc4radio` file in `Plugins\160-radio-stations`,
   installed by hand or by sc4pac, with its songs, clips, logo and name inside. No `.ini`, `.id` or other file to write.
 - **Radio button.** A radio icon over the game window, in the region view and in cities, opens the dialog with one
   click; position and visibility are set in the INI.
@@ -126,20 +126,23 @@ The game pauses while the dialog is open, as with its other dialogs.
 
 ## Adding a station
 
-> **Changed in 1.3.0.** A station is a `.sc4radio` pack; the `085-radio-stations` folder and stations of loose MP3
-> files are gone. Make a pack of an old station folder with `make_station_dat.py` (below).
+> **Changed in 1.3.0.** A station is a `.sc4radio` pack in `160-radio-stations`; the `085-radio-stations` folder
+> and stations of loose MP3 files are gone. Make a pack of an old station folder with `make_station_dat.py` (below).
 
-A custom station is **one `.sc4radio` file** (a station pack) in any folder below your Plugins folder, for example:
+Custom stations live in **`Plugins\160-radio-stations`** (the plugin creates it at the first start), one
+**`.sc4radio` file** (a station pack) per subfolder. Stations in any other folder are not read.
 
 ```
-Plugins\
-├── 075-my-plugins\Jazz FM\Jazz FM.sc4radio                        installed by hand
-└── 150-mods\your-name.radio-rock-city.1.0.0.sc4pac\Rock City.sc4radio  installed by sc4pac
+Plugins\160-radio-stations\
+├── Jazz FM\Jazz FM.sc4radio                                     installed by hand
+└── your-name.radio-rock-city.1.0.0.sc4pac\Rock City.sc4radio    installed by sc4pac
 ```
 
 - The pack holds the music, the DJ announcements, jingles and commercials, the logo and the **station name**.
-- One station per folder: put each pack in its own folder (the plugin writes a hidden `.id` file and hidden playlists
-  next to it). A pack directly in the Plugins folder is ignored.
+- One station per folder, directly in `160-radio-stations` (the plugin writes a hidden `.id` file and hidden
+  playlists next to the pack). A pack directly in `160-radio-stations`, or deeper than one folder, is not read.
+- The number 160 is even, like the folders sc4pac installs packages into, so station packages can be installed
+  there by sc4pac; files you put there by hand are left alone by sc4pac.
 - Restart the game to load new stations. The log lists each one: `Station 'Jazz FM': <path>`.
 - The game's own stations (`Region`, `Mayor` in `<SimCity 4 folder>\Radio\Stations`) keep working as before, shown
   as **Genesis Wave FM** and **City Hall FM** with logos built into the plugin (`GameStationNames`).
@@ -165,8 +168,8 @@ Then pack it with the script `make_station_dat.py` (Python 3, in the release zip
 python tools/make_station_dat.py "path\to\Jazz FM"
 ```
 
-It writes `dist\Jazz FM\Jazz FM.sc4radio`: copy that folder into a folder of Plugins (for example
-`075-my-plugins`), or zip it to share the station.
+It writes `dist\Jazz FM\Jazz FM.sc4radio`: copy that folder into `Plugins\160-radio-stations`, or zip it to share
+the station.
 
 - **Songs:** MP3 files. They play in album order, from the first, and start again after the last:
   1. by the **track number in the ID3 tags** (disc number first, if set);
@@ -200,18 +203,21 @@ The format is a DBPF 1.0 archive with the songs stored uncompressed (see [`src/S
 
 ### Distributing a station with sc4pac
 
-sc4pac installs a package into `Plugins\<NNN-folder>\<group>.<name>.<version>.sc4pac\` and ships DBPF files, so a
-station is one `.sc4radio` pack: include it in the metadata and depend on the plugin. sc4pac replaces the package
+sc4pac installs a package into `Plugins\<subfolder>\<group>.<name>.<version>.sc4pac\` and ships DBPF files, so a
+station is one `.sc4radio` pack: include it in the metadata with `subfolder: 160-radio-stations` and depend on the
+plugin. sc4pac replaces the package
 folder on every update; the plugin writes its hidden files again at the next start, and the station keeps its name
 and its 4-character id. If two packs have the same station name, the first one found wins (the log says so).
 
-Example metadata (`150-mods` is one of the subfolders the sc4pac Main channel accepts):
+Example metadata. The sc4pac Main channel accepts only the subfolders in its list, which does not have
+`160-radio-stations` yet: it has to be added there (sc4pac-actions `lint.py`), or a channel can declare it with
+`subfolders:` in its lint configuration.
 
 ```yaml
 group: your-name
 name: radio-jazz-fm
 version: "1.0.0"
-subfolder: 150-mods
+subfolder: 160-radio-stations
 dependencies:
   - ulisse-wolf:sc4-radio-station
 assets:
@@ -291,8 +297,8 @@ into `SC4RadioStation.dat`. The radio button is a second script (`ui/RadioIcon.u
 main window after every `PostRegionInit` / `PostCityInit` message and brought to the front; its image is a
 4-frame strip (disabled, normal, pressed, highlighted) like the game's toolbar icons.
 
-Custom stations are loaded with the game's own station loader: for each folder that holds station folders (the
-parent of each folder with a `.sc4radio` pack), the plugin points the radio at it, empties the loader's `Stations\`
+Custom stations are loaded with the game's own station loader: the plugin points the radio at
+`160-radio-stations`, empties the loader's `Stations\`
 and `Music\` path parts so that it scans that folder and reads the music from each station folder, keeps the stations
 of each run, then puts the game's stations back in front of the new ones.
 
@@ -411,7 +417,7 @@ Dependabot proposes updates of the actions to `master` once a month.
 | No `SC4RadioStation.log` | The DLL must be at the top level of `Plugins`, not in a subfolder. |
 | `Unsupported game build` in the log | Only version 1.1.641 is supported. |
 | A logo is not shown | The log says if the image could not be read (`Cannot read the logo`); the default logo is used instead. Convert the image to PNG. |
-| A station is missing from the list | It must be a `.sc4radio` pack in its own folder below Plugins (not directly in Plugins); the log lists `Station '…': <path>` for each pack found, and says why a pack was skipped (no songs, same name as another station). Restart the game after adding it. |
+| A station is missing from the list | It must be a `.sc4radio` pack in its own folder directly in `Plugins\160-radio-stations`; the log lists `Station '…': <path>` for each pack found, and says why a pack was skipped (no songs, same name as another station). Restart the game after adding it. |
 | `Radio` does nothing | Type the command in the Ctrl+X box, without extra characters before it. |
 | `Radio` shows a plain list instead of the dialog, or no radio button | `SC4RadioStation.dat` is missing from the top level of `Plugins`. |
 | The radio button covers something | Move it with `IconX` / `IconY`, or hide it with `ShowIcon=false`. |
