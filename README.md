@@ -119,7 +119,7 @@ With `DebugCheats=true` in the INI (off by default), two commands help when test
 
 | Command | Effect |
 |---|---|
-| `RadioClip DJ` / `RadioClip Jingle` / `RadioClip Commercial` | Plays a clip of the current station now. |
+| `RadioClip DJ` / `RadioClip Jingle` / `RadioClip Commercial` | Plays a clip of the current station now, in place of what is playing; the station then goes on with its songs. |
 | `RadioInfo` | Shows the current station, the song playing, how many songs, DJ clips, jingles and commercials the station has, and the song gap and chances (also written to the log). |
 
 The game pauses while the dialog is open, as with its other dialogs.
@@ -287,6 +287,13 @@ ends, the station waits until a stopwatch passes 4000 ms before it picks the nex
 into that comparison, and `DJChance`, `JingleChance`, `CommercialChance` into the `rand() % 100` thresholds that
 decide whether a DJ announcement, a jingle or a commercial plays when its turn comes.
 
+Clips also need the station's clip options, which are normally off, and the game's original code never plays jingles
+(it asks for an option that does not exist). The plugin answers those option checks itself: DJ announcements,
+jingles and commercials are on unless their chance is 0. When the station's turn comes, the game builds the clip's
+path from the clip folder and the playlist entry; for a pack clip that gives the clip folder followed by the pack
+path, which the plugin recognises too. Entering a city or going back to the region stops the song, and the station
+then moves on to its next turn, so a clip can follow a song that was cut short.
+
 The song line reads the file the radio is playing from the radio itself and the title and artist from the file's
 ID3v2 or ID3v1 tags, refreshed by a one-second Windows timer while the dialog is open.
 
@@ -392,7 +399,9 @@ Dependabot proposes updates of the actions to `master` once a month.
 | No music at all | Music must be on in the game's audio options (or in the dialog), and the station folder must contain MP3 files or a `.sc4radio` pack. |
 | A `.sc4radio` station is silent | The log shows `Station '…': … .sc4radio, N songs, …` at startup and `MP3 bridge: opening …` for each song; `MP3 bridge: unexpected …` means the game build is not the expected one. Songs must be stored uncompressed (the script does it). |
 | Songs play twice in a pack station | Remove the loose MP3 files once the pack is made. |
-| DJ clips or commercials never play | They play only when their turn comes and their chance wins: raise `DJChance` / `CommercialChance` (100 = every time). |
+| DJ clips, jingles or commercials never play | They play only when their turn comes and their chance wins: raise `DJChance` / `JingleChance` / `CommercialChance` (100 = every time), or lower `MusicChance`. With `DebugCheats=true`, `RadioClip DJ` (or `Jingle`, `Commercial`) plays one at once, and the startup line `Station '…' lists: …` in the log says how many clips each station has. |
+| A clip interrupts a song | Entering a city or going back to the region stops the song; the station then plays its next turn, which can be a clip. This is the game's behaviour. |
+| Commercials of another station play | Commercials are shared by all the custom stations, as in the game (`085-radio-stations\Commercials\<language>\`). |
 
 ## Contributing
 
