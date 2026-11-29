@@ -45,7 +45,7 @@ plugin is built on the [gzcom-dll](https://github.com/SC4SDK/gzcom-dll) SDK.
   named after the folder, with its logo taken from an image in the folder. No `.ini`, `.id` or DAT file to write.
 - **Radio button.** A radio icon over the game window, in the region view and in cities, opens the dialog with one
   click; position and visibility are set in the INI.
-- **In-game dialog.** A *Radio Station* window in the game's own style: pick a station, previous / next / skip song,
+- **In-game dialog.** A *Radio Station* window in the game's own style: pick a station, previous / next station, skip song,
   and the music and sound effect volumes, with Accept and Cancel.
 - **Quick controls.** Pick, cycle and skip straight from the cheat box (Ctrl+X).
 - **Songs in order.** Each station plays its songs in alphabetical order of the file names, from the first, instead
@@ -86,7 +86,7 @@ Click the **radio button** in the top-right corner of the game window (region vi
 |---|---|
 | Station list | *Automatic (game default)* or any station; the choice applies at once. |
 | Logo, Now playing | Logo and name of the station that is playing, and the song: title and artist from the MP3's tags, or the file name. Updated every second. |
-| Previous / Next | Locks the previous / next station. |
+| < Station / Station > | Locks the previous / next station (the song does not change by itself: use Skip Song). |
 | Skip Song | Next song of the current station. |
 | Music, Sound Effects | On/off and volume, the same settings as the game's Audio Options. |
 | Accept / Cancel | Keep the changes, or go back to the station and volumes you had when the dialog opened. |

@@ -67,13 +67,17 @@ def logo_bitmap(id_, r):
 
 
 def button(id_, r, caption, key=None, alpha="yes"):
+    # Image: the game's button (SimCity_1.dat {46a006b0,144161eb}) with its
+    # magenta colour key turned into real transparency (ui/RadioButton.png):
+    # the colour key is only removed when the button is drawn into a pixel
+    # buffer, which is not the case for a direct child of the dialog.
     return ('<LEGACY clsid=GZWinBtn iid=IGZWinBtn id=0x%08x %s fillcolor=(204,204,204) caption="%s" %s%s '
-            'image={46a006b0,144161eb} font=GenButton colorfontnormal=(63,73,103) colorfontdisabled=(102,102,102) '
+            'image={46a006b0,%08x} font=GenButton colorfontnormal=(63,73,103) colorfontdisabled=(102,102,102) '
             'colorfonthilited=(63,73,103) colorfontnormalbkg=(0,0,0) colorfontdisabledbkg=(0,0,0) '
             'colorfonthilitedbkg=(0,0,0) toggle=off triggerondown=off showcaption=yes fill=yes autosize=no '
             'wrapcaption=no shiftcaption=yes tips=no tipsdelay=no tipstimeout=no style=standard gutters=(0,0,0,0) '
             'tiptext="" tipoffsets=(0,0) tipflag=0x01000000 align=center btnclicksnd={ca47efd9,4a5c31d7} >'
-            % (id_, area(r), caption, res(key), flags(alpha=alpha)))
+            % (id_, area(r), caption, res(key), flags(alpha=alpha), BUTTON_IMAGE))
 
 
 def checkbox(id_, r):
@@ -133,7 +137,7 @@ def icon_button(id_, r, image, tip):
 DIALOG, COMBO, PREV, NEXT, SKIP, NOW = 0x5AD10C60, 0x5AD10C61, 0x5AD10C62, 0x5AD10C63, 0x5AD10C64, 0x5AD10C65
 MUSIC_CHECK, MUSIC_SLIDER, SOUND_CHECK, SOUND_SLIDER = 0x5AD10C66, 0x5AD10C67, 0x5AD10C68, 0x5AD10C69
 ACCEPT, CANCEL, LOGO = 0x5AD10C6A, 0x5AD10C6B, 0x5AD10C6C
-ICON_CONTAINER, ICON_BUTTON, ICON_IMAGE = 0x5AD10C70, 0x5AD10C71, 0x5AD10C72
+ICON_CONTAINER, ICON_BUTTON, ICON_IMAGE, BUTTON_IMAGE = 0x5AD10C70, 0x5AD10C71, 0x5AD10C72, 0x5AD10C73
 SONG, STATION_TEXT = 0x5AD10C6D, 0x5AD10C6E
 
 # Game LTEXT (SimCityLocale.DAT) reused through captionres
@@ -178,17 +182,21 @@ def tree():
             ],
             # Controls (dialog coordinates)
             combo(COMBO, at(station_panel, (130, 52, 296, 72))),
-            button(PREV, at(station_panel, (20, 164, 104, 192)), "Previous"),
-            button(NEXT, at(station_panel, (114, 164, 198, 192)), "Next"),
+            # Previous / next station: the captions say "station" because they do
+            # not change the song. "< Station" / "Station >" come from the LTEXT
+            # (no angle brackets in the script, which uses them for its tags).
+            button(PREV, at(station_panel, (20, 164, 104, 192)), "Prev Station"),
+            button(NEXT, at(station_panel, (114, 164, 198, 192)), "Next Station"),
             button(SKIP, at(station_panel, (208, 164, 294, 192)), "Skip Song"),
             checkbox(MUSIC_CHECK, at(volume_panel, (24, 46, 42, 68))),
             slider(MUSIC_SLIDER, at(volume_panel, (172, 48, 302, 66))),
             checkbox(SOUND_CHECK, at(volume_panel, (24, 76, 43, 98))),
             slider(SOUND_SLIDER, at(volume_panel, (172, 78, 302, 96))),
-            # Accept / Cancel: same flags as the game's (no alpha blending, or the
-            # magenta colour key of the button image shows at the edges)
-            button(ACCEPT, (9, 348, 159, 378), "Accept", key=TXT_ACCEPT, alpha="no"),
-            button(CANCEL, (171, 348, 321, 378), "Cancel", key=TXT_CANCEL, alpha="no"),
+            # Accept / Cancel over a pixel-buffered rectangle, like the game's
+            # Audio Options; the buttons stay direct children of the dialog.
+            flatrect((9, 348, 321, 378)),
+            button(ACCEPT, (9, 348, 159, 378), "Accept", key=TXT_ACCEPT),
+            button(CANCEL, (171, 348, 321, 378), "Cancel", key=TXT_CANCEL),
         ],
     ]
 
