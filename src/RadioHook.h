@@ -7,6 +7,7 @@
 #pragma once
 #include <cstdint>
 #include <string>
+#include "SongOrder.h"
 
 class cIGZFrameWork;
 
@@ -53,6 +54,15 @@ namespace RadioHook
 	// Re-runs the game's station loader (RemoveAllStations + rescan of
 	// <radio>\Stations\*). Only safe before a city/region is playing music.
 	bool ReloadStations();
+
+	// Song order of every station, played from the first song and repeated in
+	// the same order after the list wraps around.
+	// Track: by ID3 track number (disc, then track); files without one by the
+	// number at the start of the file name ("01 - Intro.mp3"); the rest after
+	// them by file name. Ties by file name.
+	// Alphabetical: by file name (case-insensitive, numbers by value).
+	// Shuffle: the game's behaviour.
+	bool ApplySongOrder(SongOrder order);
 
 	// Adds the stations in <dir>\<station>\ (audio files directly in the
 	// station folder, a *.id file for the name) after the game's own stations,

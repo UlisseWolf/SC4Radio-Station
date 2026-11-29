@@ -2,11 +2,15 @@
 // Addresses: SimCity 4.exe 1.1.641, image base 0x400000. See docs/exe-analysis.md.
 #include "RadioHook.h"
 #include "Logger.h"
+#include "SongInfo.h"
 #include "cIGZFrameWork.h"
 #include "cRZBaseString.h"
 #include <windows.h>
 #include <cstring>
 #include <vector>
+#include <algorithm>
+#include <cctype>
+#include <map>
 
 namespace
 {
@@ -61,6 +65,23 @@ namespace
 	constexpr uint32_t kServiceSlotLoadStations = 16; // 0x8D49F8, bool ()
 	constexpr uintptr_t kLoadStationsAddr = 0x008D49F8;
 	constexpr uint32_t kStationSlotGetName4 = 9;      // 0x8D2E5F, void (char* out4)
+
+	// Song order (station vtable 0xACC290). Each list of songs (music +0x98,
+	// DJ +0xB4, jingles +0xD0, commercials +0xEC) is an STLport std::list of
+	// cRZString: node +0 next, +4 prev, +8 the string (char range at +0x0C/+0x10).
+	// Reorder (slot 17) calls SortList (slot 18) on each list with the mode in
+	// station+0xFC, set by SetOrderMode (slot 13): 0 = random_shuffle (the game
+	// default: the loader takes it from bit 0 of the radio options), 1 = by file
+	// modification time. Reorder runs when a station is activated (slot 7) and
+	// then sets the cursor to the first node; PlayNext (slot 23) moves the cursor
+	// before playing, so the second node is the first song played.
+	constexpr uint32_t kStationSlotSetOrderMode = 13;  // void (int mode)
+	constexpr uintptr_t kStationSetOrderModeAddr = 0x008D29FC;
+	constexpr uint32_t kStationSlotReorder = 17;       // bool (int mode)
+	constexpr uintptr_t kStationReorderAddr = 0x008D4317;
+	constexpr uint32_t kStationSlotSortList = 18;      // void (cRZString const* dir, list* songs, int mode)
+	constexpr uintptr_t kStationSortListAddr = 0x008D5EC3;
+	constexpr int kOrderModeSorted = 1;
 	constexpr uintptr_t kStationGetName4Addr = 0x008D2E5F;
 
 	// The radio stores its directory as a [begin, end) char range at +0x38/+0x3C
@@ -93,7 +114,13 @@ namespace
 	// cIGZUnknown::AddRef / Release of a station (vtable slots 1 and 2).
 	void StationAddRef(void* station) { reinterpret_cast<RefCountFn>((*reinterpret_cast<uintptr_t**>(station))[1])(station, nullptr); }
 
+	typedef bool(__fastcall* SortListFn)(void* self, void* edx, void* dir, void* list, int mode);
+	typedef void(__fastcall* SetOrderModeFn)(void* self, void* edx, int mode);
+	typedef bool(__fastcall* ReorderFn)(void* self, void* edx, int mode);
+
 	void* g_radio = nullptr; // cIGZRadio sub-object
+	SortListFn g_origSortList = nullptr;
+	SongOrder g_songOrder = SongOrder::Shuffle;
 	bool g_ready = false;
 	bool g_hooked = false;
 	bool g_bypass = false;
@@ -117,6 +144,127 @@ namespace
 		}
 		reinterpret_cast<GetName4Fn>(kStationGetName4Addr)(station, nullptr, out.c);
 		return true;
+	}
+
+	struct ListNode
+	{
+		ListNode* next;
+		ListNode* prev;
+		void* stringVTable;
+		const char* begin;
+		const char* end;
+	};
+
+	// Case-insensitive comparison; runs of digits compare by value ("2" < "10").
+	bool NaturalLess(const ListNode* a, const ListNode* b)
+	{
+		const char* p = a->begin; const char* pe = a->end;
+		const char* q = b->begin; const char* qe = b->end;
+		while (p < pe && q < qe) {
+			const unsigned char c = static_cast<unsigned char>(*p), d = static_cast<unsigned char>(*q);
+			if (c >= '0' && c <= '9' && d >= '0' && d <= '9') {
+				const char* ps = p; while (ps < pe && *ps == '0') ++ps;
+				const char* qs = q; while (qs < qe && *qs == '0') ++qs;
+				const char* pn = ps; while (pn < pe && *pn >= '0' && *pn <= '9') ++pn;
+				const char* qn = qs; while (qn < qe && *qn >= '0' && *qn <= '9') ++qn;
+				if (pn - ps != qn - qs) return (pn - ps) < (qn - qs);
+				for (; ps < pn; ++ps, ++qs) if (*ps != *qs) return *ps < *qs;
+				p = pn; q = qn;
+				continue;
+			}
+			const int lc = std::tolower(c), ld = std::tolower(d);
+			if (lc != ld) return lc < ld;
+			++p; ++q;
+		}
+		return (pe - p) < (qe - q);
+	}
+
+	// Number at the start of a file name ("01 - Intro.mp3" -> 1), 0 if none.
+	int FileNameNumber(const ListNode* n)
+	{
+		const char* p = n->begin;
+		const char* name = p;
+		for (const char* c = p; c < n->end; ++c) if (*c == '\\' || *c == '/') name = c + 1;
+		while (name < n->end && *name == ' ') ++name;
+		int v = 0;
+		bool any = false;
+		for (; name < n->end && *name >= '0' && *name <= '9' && v < 100000; ++name) { v = v * 10 + (*name - '0'); any = true; }
+		return any ? v : 0;
+	}
+
+	// ID3 track numbers, cached by path and modification time (the game
+	// reorders a station every time it is activated).
+	struct TrackCacheEntry { ULONGLONG modified; int track; };
+	std::map<std::string, TrackCacheEntry> g_trackCache;
+
+	int CachedTrackNumber(const std::string& path)
+	{
+		WIN32_FILE_ATTRIBUTE_DATA data;
+		if (!GetFileAttributesExA(path.c_str(), GetFileExInfoStandard, &data)) return 0;
+		const ULONGLONG modified = (static_cast<ULONGLONG>(data.ftLastWriteTime.dwHighDateTime) << 32) | data.ftLastWriteTime.dwLowDateTime;
+		auto it = g_trackCache.find(path);
+		if (it != g_trackCache.end() && it->second.modified == modified) return it->second.track;
+		const int track = SongInfo::TrackNumber(path);
+		g_trackCache[path] = TrackCacheEntry{ modified, track };
+		return track;
+	}
+
+	// Folder of the list, the cRZString passed to SortList (+4 begin, +8 end).
+	std::string ListDirectory(const void* dir)
+	{
+		if (!dir) return std::string();
+		const char* begin = *reinterpret_cast<const char* const*>(static_cast<const char*>(dir) + 4);
+		const char* end = *reinterpret_cast<const char* const*>(static_cast<const char*>(dir) + 8);
+		if (!begin || end < begin || end - begin > 4096) return std::string();
+		std::string s(begin, end);
+		if (!s.empty() && s.back() != '\\' && s.back() != '/') s += '\\';
+		return s;
+	}
+
+	struct SortEntry { ListNode* node; int key; };
+
+	// Sorts a station's song list by relinking its nodes (no allocation in the
+	// game's heap). The last song goes first, so that after Reorder puts the
+	// cursor on the first node, playback starts with the first song.
+	void SortSongs(const void* dir, void* list)
+	{
+		ListNode* head = *static_cast<ListNode**>(list);
+		if (!head || head->next == head) return;
+		std::vector<SortEntry> entries;
+		for (ListNode* n = head->next; n != head && entries.size() < 100000; n = n->next) entries.push_back(SortEntry{ n, 0 });
+		if (g_songOrder == SongOrder::Track) {
+			const std::string folder = ListDirectory(dir);
+			for (SortEntry& e : entries) {
+				const std::string file(e.node->begin, e.node->end);
+				const bool absolute = file.size() > 1 && (file[1] == ':' || (file[0] == '\\' && file[1] == '\\'));
+				e.key = CachedTrackNumber(absolute ? file : folder + file);
+				if (e.key == 0) e.key = FileNameNumber(e.node);
+			}
+		}
+		// Numbered songs first, by number; then the others; ties by file name.
+		std::stable_sort(entries.begin(), entries.end(), [](const SortEntry& a, const SortEntry& b) {
+			if ((a.key > 0) != (b.key > 0)) return a.key > 0;
+			if (a.key != b.key) return a.key < b.key;
+			return NaturalLess(a.node, b.node);
+		});
+		std::vector<ListNode*> nodes;
+		nodes.reserve(entries.size());
+		for (const SortEntry& e : entries) nodes.push_back(e.node);
+		std::rotate(nodes.begin(), nodes.end() - 1, nodes.end());
+		ListNode* prev = head;
+		for (ListNode* n : nodes) { prev->next = n; n->prev = prev; prev = n; }
+		prev->next = head;
+		head->prev = prev;
+	}
+
+	// Replacement for the station's SortList (slot 18).
+	bool __fastcall Hook_SortList(void* self, void* edx, void* dir, void* list, int mode)
+	{
+		if (g_songOrder != SongOrder::Shuffle && mode == kOrderModeSorted) {
+			SortSongs(dir, list);
+			return true;
+		}
+		return g_origSortList(self, edx, dir, list, mode);
 	}
 
 	// Replacement for cIGZRadio::SetStation(uint32_t index) (slot 14).
@@ -353,4 +501,42 @@ int RadioHook::LoadStationsFrom(const std::string& rawDir)
 		}
 	}
 	return static_cast<int>(customStations.size());
+}
+
+bool RadioHook::ApplySongOrder(SongOrder order)
+{
+	if (!g_ready) return false;
+	g_songOrder = order;
+	if (order == SongOrder::Shuffle) return true; // the game's shuffle, nothing to change
+
+	const uint32_t count = GetStationCount();
+	if (count == 0) return false;
+	void* first = Slot<GetStationByIndexFn>(kSlotGetStationByIndex)(g_radio, nullptr, 0);
+	if (!first) return false;
+	uintptr_t* vt = *reinterpret_cast<uintptr_t**>(first);
+	if (reinterpret_cast<uintptr_t>(vt) != kStationVTable) return false;
+
+	if (!g_origSortList) {
+		if (vt[kStationSlotSortList] != kStationSortListAddr || vt[kStationSlotSetOrderMode] != kStationSetOrderModeAddr ||
+			vt[kStationSlotReorder] != kStationReorderAddr) {
+			Logger::Write("Song order disabled: unexpected station functions");
+			return false;
+		}
+		uintptr_t* slot = &vt[kStationSlotSortList];
+		DWORD oldProtect;
+		if (!VirtualProtect(slot, sizeof(*slot), PAGE_READWRITE, &oldProtect)) return false;
+		g_origSortList = reinterpret_cast<SortListFn>(*slot);
+		*slot = reinterpret_cast<uintptr_t>(&Hook_SortList);
+		VirtualProtect(slot, sizeof(*slot), oldProtect, &oldProtect);
+	}
+
+	// Every station (game and custom) keeps mode 1 when the game reorders it
+	// on activation; reorder each one now as well.
+	for (uint32_t i = 0; i < count; ++i) {
+		void* station = Slot<GetStationByIndexFn>(kSlotGetStationByIndex)(g_radio, nullptr, i);
+		if (!station || *reinterpret_cast<uintptr_t*>(station) != kStationVTable) continue;
+		reinterpret_cast<SetOrderModeFn>(kStationSetOrderModeAddr)(station, nullptr, kOrderModeSorted);
+		reinterpret_cast<ReorderFn>(kStationReorderAddr)(station, nullptr, kOrderModeSorted);
+	}
+	return true;
 }

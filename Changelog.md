@@ -15,6 +15,9 @@ First version. Not yet tested in game.
 - Volumes through the game's audio preferences and apply function, with the ranges of its audio tuning.
 - Cheats: `Radio` (dialog), `Radio <station>` (by number, folder name or 4-character id), `Radio auto`,
   `RadioNext`, `RadioPrev`, `RadioSkip`.
+- Songs play in a fixed order, from the first, instead of the game's random order: by ID3 track number (disc,
+  then track), else by the number at the start of the file name, else by file name (`SongOrder=track`, default);
+  `SongOrder=alphabetical` sorts by file name only, `SongOrder=shuffle` restores the game's behaviour.
 - Song that is playing in the dialog: title and artist from the ID3v2 / ID3v1 tags, or the file name; refreshed
   every second.
 - Languages: the game's own strings for the texts it already has (Radio Station, Volume, Music, Sound, Accept,

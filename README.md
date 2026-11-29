@@ -48,6 +48,8 @@ plugin is built on the [gzcom-dll](https://github.com/SC4SDK/gzcom-dll) SDK.
 - **In-game dialog.** A *Radio Station* window in the game's own style: pick a station, previous / next / skip song,
   and the music and sound effect volumes, with Accept and Cancel.
 - **Quick controls.** Pick, cycle and skip straight from the cheat box (Ctrl+X).
+- **Songs in order.** Each station plays its songs in alphabetical order of the file names, from the first, instead
+  of the game's random order (`SongOrder`).
 - **Remembers your choice.** The station is saved in `SC4RadioStation.ini` and locked again at the next start.
 - **Safe.** It patches one entry of the radio's function table, checks the game build first and stays off (with a
   line in the log) on any version other than 1.1.641. No file of the game folder is modified.
@@ -122,6 +124,13 @@ Plugins\085-radio-stations\
 
 - Put the audio files **directly in the station folder**. The game plays `.mp3`, `.wav` and `.xa` files and `.m3u` /
   `.pls` playlists.
+- **Order:** songs play in album order, from the first, and start again from the first after the last:
+  1. by the **track number in the ID3 tags** (disc number first, if set), so a tagged album needs no renaming;
+  2. files without a track number by the **number at the start of the file name**: `01 - Intro.mp3`,
+     `02 - First song.mp3`, ...;
+  3. files with neither after them, in alphabetical order (numbers by value: `2` before `10`).
+
+  `SongOrder=alphabetical` uses only the file names; `SongOrder=shuffle` the game's random order.
 - **Logo:** `logo.png`, or else the first `.png`, `.jpg`, `.jpeg`, `.bmp` or `.gif` image in the station folder. Any
   size works: it is fitted into a 96 × 96 square, keeping its proportions (a square image looks best). Without an
   image, the plugin draws a logo with the station's initials; the game's Region and Mayor stations get one too.
@@ -161,6 +170,7 @@ own encoding, all converted to UTF-8 for the game's UI.
 [RadioStation]
 Station=auto
 RememberStation=true
+SongOrder=track
 ShowIcon=true
 IconX=-8
 IconY=8
@@ -170,6 +180,7 @@ IconY=8
 |---|---|---|
 | `Station` | `auto` | Station locked at startup: folder name or 4-character id; `auto` keeps the game's behaviour. |
 | `RememberStation` | `true` | Saves the station chosen in the dialog or with the cheats to `Station`. |
+| `SongOrder` | `track` | `track`: songs by ID3 track number, else by the number at the start of the file name; `alphabetical`: by file name; `shuffle`: the game's random order. |
 | `ShowIcon` | `true` | Shows the radio button over the game window. |
 | `IconX`, `IconY` | `-8`, `8` | Button position in pixels from the left / top edge of the game window; a negative value is measured from the right / bottom edge. |
 
@@ -193,6 +204,11 @@ main window after every `PostRegionInit` / `PostCityInit` message and brought to
 Custom stations are loaded with the game's own station loader: the plugin points the radio at
 `085-radio-stations`, empties the loader's `Stations\` and `Music\` path parts so that it scans that folder and
 reads the music from each station folder, then puts the game's stations back in front of the new ones.
+
+The game keeps each station's songs in a list that it shuffles with `rand()` every time the station is activated
+(or sorts by file modification time, a mode it never uses). Unless `SongOrder=shuffle`, the plugin sets every
+station to the sorted mode and replaces the station's sort function with its own, which reads the ID3 track numbers
+(only the frame headers and the number frames, cached by file modification time) and relinks the list.
 
 The song line reads the file the radio is playing from the radio itself and the title and artist from the file's
 ID3v2 or ID3v1 tags, refreshed by a one-second Windows timer while the dialog is open.
