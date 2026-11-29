@@ -393,6 +393,14 @@ def build(out, screenshot):
             "Before a clip's turn comes, the station often plays more songs in a row: " + C("MusicChance") + " "
             "(75 % in the game) is the chance of one more song, so lower it to hear clips more often. "
             "These values apply to every station."),
+          P("Commercials are shared", h2),
+          P("As in the game, the commercials are not kept per station: the game reads them from one folder for all "
+            "the custom stations (" + C("085-radio-stations\\Commercials\\<language>\\") + "). The commercials of "
+            "every station, loose or in a pack, can therefore play on any custom station. DJ announcements and "
+            "jingles stay with their own station."),
+          P("Entering a city or going back to the region stops the song that is playing; the station then moves "
+            "on to its next turn, so a DJ announcement or a commercial can follow a song that was cut short. This "
+            "is the game's behaviour."),
           box("Keep clips short (5 to 30 seconds) and at the same loudness as the songs, so that they do not "
               "interrupt the music too much.", "tip")]
 
@@ -419,6 +427,22 @@ def build(out, screenshot):
                  [C("Radio Jazz FM"), "Locks a station from the cheat box (name, number or 4-character code)."],
                  [C("RadioNext") + ", " + C("RadioPrev") + ", " + C("RadioSkip"), "The same as the buttons."],
                  [C("Radio auto"), "Back to the game's Region / Mayor music."]], [58, 108])]
+    s += [P("Testing the clips quickly", h2),
+          P("Waiting for a clip's turn can take several songs. Set " + C("DebugCheats=true") + " in "
+            + C("SC4RadioStation.ini") + " (it is off by default) and restart the game: two extra commands become "
+            "available in the cheat box."),
+          table([["Command", "Effect"],
+                 [C("RadioClip DJ") + "<br/>" + C("RadioClip Jingle") + "<br/>" + C("RadioClip Commercial"),
+                  "Plays a clip of the current station at once, in place of what is playing; the station then goes "
+                  "on with its songs."],
+                 [C("RadioInfo"), "Shows the current station, the song, how many songs, DJ clips, jingles and "
+                  "commercials the station has, the song gap and the chances. Also written to the log."]], [58, 108]),
+          P("The log also lists the clips of each station when the radio starts:", lead),
+          codeblock("Station 'auto' lists: 12 songs, 1 DJ, 0 jingles, 1 commercials\n"
+                    "Debug: RadioClip commercial"),
+          box("To shorten the wait without the cheats, lower " + C("MusicChance") + " and raise " + C("DJChance") +
+              ", " + C("JingleChance") + " and " + C("CommercialChance") + " (100 = every time). Put "
+              + C("DebugCheats") + " back to " + C("false") + " when you have finished testing.", "tip")]
 
     # 11
     s += [CondPageBreak(70 * mm), P("11. Sharing a station", h1),
@@ -497,6 +521,11 @@ def build(out, screenshot):
                   "WebP or HEIC)."],
                  ["A file does not play or stops.",
                   "Convert it to MP3, 44.1 kHz, CBR (chapter 4)."],
+                 ["DJ clips, jingles or commercials never play.",
+                  "Check the log line <i>Station '...' lists: ...</i> for the number of clips, raise the chances "
+                  "(chapter 9) or test at once with " + C("RadioClip") + " (chapter 10)."],
+                 ["Commercials from another station play.",
+                  "Normal: commercials are shared by all the custom stations (chapter 9)."],
                  ["No music at all.",
                   "Turn the music on in the dialog or in the game's Audio Options and raise the music volume."],
                  ["Accents in names look wrong.",
