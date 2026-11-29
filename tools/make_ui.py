@@ -174,7 +174,7 @@ def tree():
             ],
             # Volume panel
             panel((5, 226, 343, 340)), [
-                text((15, 14, 319, 38), "Volume", font="GenSubHeader", key=TXT_VOLUME),
+                text((15, 20, 319, 44), "Volume", font="GenSubHeader", key=TXT_VOLUME),
                 text((44, 53, 169, 71), "Music", key=TXT_MUSIC),
                 text((44, 84, 169, 102), "Sound", key=TXT_SOUND),
             ],

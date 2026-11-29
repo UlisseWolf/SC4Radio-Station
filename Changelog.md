@@ -3,6 +3,14 @@
 All notable changes to SC4Radio-Station are listed here, newest first. Versions follow
 [Semantic Versioning](https://semver.org).
 
+## 1.1.2
+
+- A 96 x 96 logo is shown pixel for pixel: the logo now fills the whole 96 x 96 frame (it was fitted into
+  92 x 92, which blurred it); other sizes are scaled with high-quality cubic filtering.
+- A logo for one of the game's stations can also be in its `Music` subfolder (`Radio\Stations\Mayor\Music\`,
+  `Radio\Stations\Region\Music\`), where the game keeps their songs. The log names the logo of each station.
+- The Volume title is 6 pixels lower, in line with the Station title.
+
 ## 1.1.1
 
 - The dialog and the radio button speak every language of the game: German by Andreas Roth, plus French, Spanish,

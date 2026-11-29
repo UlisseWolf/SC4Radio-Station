@@ -78,7 +78,7 @@ class Doc(BaseDocTemplate):
         c.setFont("Sans", 9)
         c.setFillColor(BLUE)
         c.drawString(22 * mm, 16 * mm, "github.com/UlisseWolf/SC4Radio-Station")
-        c.drawRightString(w - 22 * mm, 16 * mm, "Manual for plugin version 1.1.1")
+        c.drawRightString(w - 22 * mm, 16 * mm, "Manual for plugin version 1.1.2")
         c.restoreState()
 
     def page(self, c, d):
@@ -362,11 +362,14 @@ def build(out, screenshot):
     s += steps([C("logo.png") + ".",
                 "Otherwise the first image file it finds: " + C(".png") + ", " + C(".jpg") + ", " + C(".jpeg") +
                 ", " + C(".bmp") + " or " + C(".gif") + ". An album cover " + C("cover.jpg") + " works.",
+                "For the game's own stations, the same search in their " + C("Music") + " subfolder ("
+                + C("Radio\\Stations\\Mayor\\Music\\") + ", " + C("Radio\\Stations\\Region\\Music\\") + ").",
                 "Otherwise the plugin draws a logo with the station's initials. The game's Region and Mayor "
                 "stations get one too."])
     s += [P("Making a good logo", h2)]
     s += bullets(["Use a <b>square</b> image. Any size works, because the image is scaled to fit 96 × 96 keeping "
-                  "its proportions; 256 × 256 or 512 × 512 pixels give a sharp result.",
+                  "its proportions. A 96 × 96 image is shown pixel for pixel, the sharpest result; larger images "
+                  "(256 × 256, 512 × 512) are scaled down smoothly.",
                   "A non-square image is centred, and the empty space is filled with the dialog's light background "
                   "colour (RGB 237, 243, 240).",
                   "PNG transparency is blended over the same background colour.",

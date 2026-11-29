@@ -123,14 +123,19 @@ namespace
 			UINT w = 0, h = 0;
 			converter->GetSize(&w, &h);
 			if (w > 0 && h > 0) {
-				const double box = StationLogo::kSize - 4;
+				// The whole 96 x 96 frame: a 96 x 96 image is copied pixel for pixel
+				// (up to 1.1.1 it was fitted into 92 x 92, which blurred it).
+				const double box = StationLogo::kSize;
 				const double scale = std::min(box / w, box / h);
 				const UINT tw = std::max(1u, static_cast<UINT>(w * scale + 0.5));
 				const UINT th = std::max(1u, static_cast<UINT>(h * scale + 0.5));
 				std::vector<uint8_t> src(static_cast<size_t>(tw) * th * 4);
-				if (SUCCEEDED(wic->CreateBitmapScaler(&scaler)) &&
-					SUCCEEDED(scaler->Initialize(converter, tw, th, WICBitmapInterpolationModeFant)) &&
-					SUCCEEDED(scaler->CopyPixels(nullptr, tw * 4, static_cast<UINT>(src.size()), src.data()))) {
+				const bool sameSize = tw == w && th == h;
+				if (sameSize
+					? SUCCEEDED(converter->CopyPixels(nullptr, tw * 4, static_cast<UINT>(src.size()), src.data()))
+					: SUCCEEDED(wic->CreateBitmapScaler(&scaler)) &&
+					  SUCCEEDED(scaler->Initialize(converter, tw, th, WICBitmapInterpolationModeHighQualityCubic)) &&
+					  SUCCEEDED(scaler->CopyPixels(nullptr, tw * 4, static_cast<UINT>(src.size()), src.data()))) {
 					// Premultiplied alpha over the background, centred.
 					const UINT ox = (StationLogo::kSize - tw) / 2, oy = (StationLogo::kSize - th) / 2;
 					for (UINT y = 0; y < th; ++y) {
@@ -275,6 +280,15 @@ namespace
 }
 
 std::string StationLogo::FindImage(const std::string& stationDir)
+{
+	// The station folder first, then its Music subfolder, where the game keeps the
+	// songs of its own stations (Radio\Stations\Mayor\Music\, ...Region\Music\).
+	std::string image = FindImageIn(stationDir);
+	if (image.empty()) image = FindImageIn(stationDir + "Music\\");
+	return image;
+}
+
+std::string StationLogo::FindImageIn(const std::string& stationDir)
 {
 	if (GetFileAttributesA((stationDir + "logo.png").c_str()) != INVALID_FILE_ATTRIBUTES) return stationDir + "logo.png";
 	for (const char* pattern : { "*.png", "*.jpg", "*.jpeg", "*.bmp", "*.gif" }) {
