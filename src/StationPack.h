@@ -56,10 +56,17 @@ namespace StationPack
 	// Returns the number of songs found.
 	int PrepareStation(const std::string& stationDir, const std::string& stationName);
 
-	// Writes the hidden playlists of the station's DJ announcements, jingles
-	// and commercials in the folders the game reads them from (DJ, jingle,
-	// commercial folder of the loaded station, see RadioHook::GetClipFolders).
-	void PrepareClips(const std::string& stationDir, const std::string& stationName, const std::string folders[3]);
+	// Writes the hidden playlists of the stations' DJ announcements, jingles
+	// and commercials in the folders the game reads them from (see
+	// RadioHook::GetClipFolders). The commercial folder is shared by the
+	// custom stations, so its playlist holds the commercials of every pack.
+	struct ClipFolders
+	{
+		std::string stationDir;
+		std::string stationName;
+		std::string folders[3]; // DJ, jingles, commercials
+	};
+	void PrepareClips(const std::vector<ClipFolders>& stations);
 
 	// True if a station folder has a pack (call PrepareStation first).
 	bool HasPack(const std::string& stationDir);

@@ -14,7 +14,9 @@ Tested in game: station packs with music, DJ and commercials, instant station ch
 - No pause between songs (the game waits 4 seconds), set with `SongGap` (milliseconds, `0` in the included INI).
 - New settings `DJChance`, `JingleChance` and `CommercialChance` (0-100 %): how often a station plays a DJ
   announcement, a jingle or a commercial when its turn comes; `default` keeps the game's 50 / 10 / 10.
-  `MusicChance` sets how often another song plays before that turn comes (game: 75).
+  `MusicChance` sets how often another song plays before that turn comes (game: 75). The game also needs a radio
+  option for each kind, normally off, and never plays jingles (it asks the wrong option); the plugin answers these
+  options itself: a kind plays unless its chance is 0.
 - Changing station (dialog, cheats, Automatic) starts the new station's next song at once, instead of waiting for
   the station's own schedule, which could leave minutes of silence.
 - Song names are compared by their file name only, also for playlist entries with a full path.

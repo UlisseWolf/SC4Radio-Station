@@ -284,6 +284,24 @@ namespace
 	}
 
 	// Replacement for the station's SortList (slot 18).
+	// cIGZRadio slot 26, GetOption(index) (0x8D2BA3): 0 = DJ (+0x30), 1 =
+	// commercials (+0x31), 3 = language fallback (+0x32); any other index is
+	// false. A station plays a kind of clip only if this is true (slot 20,
+	// 0x8D2EB0, asks 0 for DJ, 1 for commercials and 2 for jingles, so the game
+	// never plays jingles). The values come from the game's settings and are
+	// normally off.
+	typedef bool(__fastcall* GetOptionFn)(void* self, void* edx, int index);
+	constexpr uint32_t kSlotGetOption = 26;
+	constexpr uintptr_t kGetOptionAddr = 0x008D2BA3;
+	GetOptionFn g_origGetOption = nullptr;
+	bool g_clipEnabled[3] = { true, true, true }; // DJ, commercials, jingles (indexes 0, 1, 2)
+
+	bool __fastcall Hook_GetOption(void* self, void* edx, int index)
+	{
+		if (index >= 0 && index <= 2) return g_clipEnabled[index];
+		return g_origGetOption(self, edx, index);
+	}
+
 	size_t CountList(const void* list)
 	{
 		const ListNode* head = *static_cast<ListNode* const*>(list);
@@ -602,6 +620,28 @@ bool RadioHook::ApplySongOrder(SongOrder order)
 
 bool RadioHook::SetClipChances(int music, int dj, int jingle, int commercial)
 {
+	// Clips play only when the radio's options allow them: a chance of 0
+	// switches a kind off, any other value (or the game's default) on.
+	if (g_ready) {
+		uintptr_t* slot = &RadioVTable()[kSlotGetOption];
+		if (*slot == kGetOptionAddr || *slot == reinterpret_cast<uintptr_t>(&Hook_GetOption)) {
+			g_clipEnabled[0] = dj != 0;
+			g_clipEnabled[1] = commercial != 0;
+			g_clipEnabled[2] = jingle != 0;
+			if (*slot == kGetOptionAddr) {
+				g_origGetOption = reinterpret_cast<GetOptionFn>(*slot);
+				DWORD oldProtect;
+				if (VirtualProtect(slot, sizeof(*slot), PAGE_READWRITE, &oldProtect)) {
+					*slot = reinterpret_cast<uintptr_t>(&Hook_GetOption);
+					VirtualProtect(slot, sizeof(*slot), oldProtect, &oldProtect);
+				}
+			}
+		}
+		else {
+			Logger::Write("Clip options: unexpected radio slot 26, DJ and commercials follow the game's settings");
+		}
+	}
+
 	// "cmp edx, imm8" after rand() % 100 in the station tick, with the game's value.
 	struct Site { uintptr_t addr; uint8_t original; int value; const char* name; };
 	const Site sites[] = {

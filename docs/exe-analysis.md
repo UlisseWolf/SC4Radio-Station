@@ -245,3 +245,11 @@ pointer. It checks the first bytes of `0x4F2230` and `0x4F22C0` before using the
   jingles (+0xD8) are built the same way. The plugin therefore reads the three folders from the loaded station
   (`RadioHook::GetClipFolders`) and writes the pack's clip playlists there; a playlist in the plain `DJ\` folder is
   not read (first test: 0 DJ, 0 commercials).
+- Commercials are shared: their folder (+0xBC) is built from the loader's base folder (`[ebp+0x14]`, the radio
+  folder, here `085-radio-stations\`) and not from the station folder, so all the custom stations read
+  `085-radio-stations\Commercials\<language>\`. The plugin merges the commercials of every pack there.
+- A station plays a kind of clip only if station slot 20 (`0x8D2EB0`) is true: the list is not empty and cIGZRadio
+  slot 26 GetOption (`0x8D2BA3`) is true for 0 (DJ, byte +0x30), 1 (commercials, +0x31) or 2 (jingles). GetOption
+  knows only 0, 1 and 3 (+0x32, language fallback), so jingles never play in the game; the options come from the
+  game's settings (ReadSettings, slot 35) and are normally off. The plugin replaces slot 26: indexes 0-2 are true
+  unless the matching chance is 0, index 3 keeps the game's value.

@@ -243,14 +243,21 @@ bool StationCatalog::Resolve(const std::string& rawText, StationInfo& out)
 
 void StationCatalog::PrepareClipPlaylists()
 {
+	// Every custom station takes part, with or without a pack, so that a
+	// shared folder (commercials) or an emptied pack loses its old playlist.
+	std::vector<StationPack::ClipFolders> stations;
 	for (const StationInfo& s : List()) {
 		for (const FolderEntry& e : g_folders) {
-			if (!KeyMatches(e.idName, s.key) || !StationPack::HasPack(e.dir)) continue;
-			std::string folders[3];
-			if (RadioHook::GetClipFolders(s.index, folders)) StationPack::PrepareClips(e.dir, e.folder, folders);
+			if (!KeyMatches(e.idName, s.key)) continue;
+			if (e.dir.find(kCustomFolderName) == std::string::npos) break; // the game's own stations
+			StationPack::ClipFolders c;
+			c.stationDir = e.dir;
+			c.stationName = e.folder;
+			if (RadioHook::GetClipFolders(s.index, c.folders)) stations.push_back(c);
 			break;
 		}
 	}
+	StationPack::PrepareClips(stations);
 }
 
 void StationCatalog::PrepareLogos()

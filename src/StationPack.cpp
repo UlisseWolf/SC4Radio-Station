@@ -424,38 +424,47 @@ uint64_t StationPack::ModifiedTime(const char* virtualPath)
 	return pack ? pack->modified : 0;
 }
 
-void StationPack::PrepareClips(const std::string& rawDir, const std::string& stationName, const std::string folders[3])
+void StationPack::PrepareClips(const std::vector<ClipFolders>& stations)
 {
-	const std::string dir = Lower(WithSlash(rawDir));
-	std::string playlists[3];
-	int counts[3] = {};
-	for (const auto& kv : g_packs) {
-		if (kv.second.stationDir != dir) continue;
-		for (const Song& s : kv.second.songs) {
-			if (s.kind == Kind::Music) continue;
-			const int k = static_cast<int>(s.kind) - 1;
-			playlists[k] += VirtualPath(kv.second, s) + "\r\n";
-			++counts[k];
+	// The game reads DJ and jingles from each station's folder, but
+	// commercials from one folder for all the stations it loaded together
+	// (<radio dir>\Commercials\<language>\), so the playlists of the same
+	// folder are merged.
+	struct Target { std::string folder; std::string playlist; int count = 0; int kind = 0; std::vector<std::string> names; };
+	std::map<std::string, Target> targets; // key: lower-case folder
+	for (const ClipFolders& st : stations) {
+		const std::string dir = Lower(WithSlash(st.stationDir));
+		for (int k = 0; k < 3; ++k) {
+			if (st.folders[k].empty()) continue;
+			Target& t = targets[Lower(WithSlash(st.folders[k]))];
+			t.folder = WithSlash(st.folders[k]);
+			t.kind = k;
+			for (const auto& kv : g_packs) {
+				if (kv.second.stationDir != dir) continue;
+				for (const Song& s : kv.second.songs) {
+					if (static_cast<int>(s.kind) - 1 != k) continue;
+					t.playlist += VirtualPath(kv.second, s) + "\r\n";
+					++t.count;
+				}
+			}
+			if (std::find(t.names.begin(), t.names.end(), st.stationName) == t.names.end()) t.names.push_back(st.stationName);
 		}
 	}
 	const char* labels[3] = { "DJ", "jingles", "commercials" };
-	for (int k = 0; k < 3; ++k) {
-		if (folders[k].empty()) continue;
-		const std::string folder = WithSlash(folders[k]);
-		const std::string playlist = folder + kPlaylistName;
-		if (counts[k] == 0) {
-			RemovePlaylist(playlist, folder);
+	for (auto& kv : targets) {
+		Target& t = kv.second;
+		const std::string playlist = t.folder + kPlaylistName;
+		std::string who;
+		for (const std::string& n : t.names) who += (who.empty() ? "" : ", ") + n;
+		if (t.count == 0) {
+			RemovePlaylist(playlist, t.folder);
 			continue;
 		}
-		if (!CreateHiddenFolder(folder)) {
-			Logger::Write("Station '%s': cannot create %s (error %lu)", stationName.c_str(), folder.c_str(), GetLastError());
+		if (!CreateHiddenFolder(t.folder)) {
+			Logger::Write("Station packs: cannot create %s (error %lu)", t.folder.c_str(), GetLastError());
 			continue;
 		}
-		if (WritePlaylist(playlist, playlists[k])) {
-			Logger::Write("Station '%s': %d %s in %s", stationName.c_str(), counts[k], labels[k], folder.c_str());
-		}
-		else {
-			Logger::Write("Station '%s': cannot write %s (error %lu)", stationName.c_str(), playlist.c_str(), GetLastError());
-		}
+		if (WritePlaylist(playlist, t.playlist)) Logger::Write("Station packs: %d %s in %s (%s)", t.count, labels[t.kind], t.folder.c_str(), who.c_str());
+		else Logger::Write("Station packs: cannot write %s (error %lu)", playlist.c_str(), GetLastError());
 	}
 }
