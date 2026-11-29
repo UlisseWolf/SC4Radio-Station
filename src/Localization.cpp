@@ -12,8 +12,8 @@ namespace
 		using T = Localization::Text;
 		switch (id) {
 		case T::Station: return "Station";
-		case T::Previous: return "Previous";
-		case T::Next: return "Next";
+		case T::Previous: return "< Station";
+		case T::Next: return "Station >";
 		case T::SkipSong: return "Skip Song";
 		case T::NowPlaying: return "Now playing:";
 		case T::Automatic: return "Automatic (game default)";

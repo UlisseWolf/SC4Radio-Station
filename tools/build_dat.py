@@ -12,6 +12,7 @@ RESOURCES = [
     (0x00000000, 0x96A006B0, 0x5AD10C60, ROOT / "ui" / "RadioStation.ui"),   # dialog script
     (0x00000000, 0x96A006B0, 0x5AD10C70, ROOT / "ui" / "RadioIcon.ui"),      # button script
     (0x856DDBAC, 0x46A006B0, 0x5AD10C72, ROOT / "ui" / "RadioIcon.png"),     # button image (4 frames)
+    (0x856DDBAC, 0x46A006B0, 0x5AD10C73, ROOT / "ui" / "RadioButton.png"),   # dialog buttons (4 frames)
 ]
 
 
@@ -23,8 +24,8 @@ TEXT_GROUP = 0x5AD10C80
 LANGUAGES = {"en": 0, "it": 5}  # offset from TEXT_GROUP: 0 = default (English), Italian = 5
 TEXTS = {
     1: {"en": "Station", "it": "Stazione"},
-    2: {"en": "Previous", "it": "Precedente"},
-    3: {"en": "Next", "it": "Successiva"},
+    2: {"en": "< Station", "it": "< Stazione"},
+    3: {"en": "Station >", "it": "Stazione >"},
     4: {"en": "Skip Song", "it": "Salta brano"},
     5: {"en": "Now playing:", "it": "In onda:"},
     6: {"en": "Automatic (game default)", "it": "Automatica (come nel gioco)"},

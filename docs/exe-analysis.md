@@ -100,6 +100,14 @@ The plugin's dialog (`ui/RadioStation.ui`, `0x00000000 / 0x96A006B0 / 0x5AD10C60
 and attributes, writes the same preferences and calls `0x4F2230` with a stand-in whose `+0x10` is the preferences
 pointer. It checks the first bytes of `0x4F2230` and `0x4F22C0` before using them.
 
+- The button image `0x46A006B0 / 0x144161EB` (120 × 30, four 30 × 30 frames) marks its rounded corners with the
+  magenta colour key (255, 0, 255). The key is removed only when the button is drawn into a pixel buffer: the game's
+  Accept / Cancel sit inside a `GZWinFlatRect` with `winflag_pbuff=yes`, and buttons over a pixel-buffered panel
+  look right too. Controls inside a `GZWinBMP` panel do not pass their commands to the dialog, so the plugin keeps
+  its buttons as direct children of the dialog and uses its own copy of the image with real transparency
+  (`0x856DDBAC / 0x46A006B0 / 0x5AD10C73`, `ui/RadioButton.png`), with a pixel-buffered `GZWinFlatRect` behind
+  Accept / Cancel as in the game.
+
 ## Radio button
 
 - Button images are horizontal strips of 4 frames, left to right: disabled, normal, pressed, highlighted (toolbar

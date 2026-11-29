@@ -10,7 +10,7 @@ First version. Not yet tested in game.
 - Lock a radio station: the game's automatic switching between the Region and Mayor stations is redirected to the
   station you picked, so only its music plays.
 - *Radio Station* dialog in the game's style (`SC4RadioStation.dat`), opened with the `Radio` cheat: station list,
-  previous / next / skip song, music and sound effect on/off and volume, Accept / Cancel.
+  previous / next station (`< Station` / `Station >`), skip song, music and sound effect on/off and volume, Accept / Cancel.
 - Radio button over the game window (region view and cities) that opens the dialog; `ShowIcon`, `IconX`, `IconY`.
 - Volumes through the game's audio preferences and apply function, with the ranges of its audio tuning.
 - Cheats: `Radio` (dialog), `Radio <station>` (by number, folder name or 4-character id), `Radio auto`,
