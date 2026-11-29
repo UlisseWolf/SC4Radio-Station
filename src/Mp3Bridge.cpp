@@ -27,6 +27,7 @@ namespace
 	constexpr size_t kReaderPathOffset = 0x10D4;             // cRZString
 	constexpr size_t kReaderFileOffset = 0x20;               // embedded cRZFile
 	constexpr size_t kReaderRefCountOffset = 4;
+	constexpr size_t kReaderOpenedOffset = 0x10D0;            // byte: Open already done (a second Open keeps the file)
 
 	constexpr uintptr_t kRZFileVTable = 0xABFED0;
 	constexpr int kRZFileSlots = 33;                          // cIGZFile slots + scalar deleting destructor
@@ -49,6 +50,7 @@ namespace
 		uint32_t pos = 0;
 		bool open = false;
 		bool loggedRead = false;
+		uint64_t totalRead = 0;
 		std::string name;
 	};
 
@@ -138,6 +140,7 @@ namespace
 		const uint32_t n = count < avail ? count : avail;
 		if (n) std::memcpy(out, f->data.data() + f->pos, n);
 		f->pos += n;
+		f->totalRead += n;
 		if (!f->loggedRead) {
 			f->loggedRead = true;
 			Logger::Write("MP3 bridge: first read of '%s' (%u of %u bytes requested)", f->name.c_str(), n, count);
@@ -145,11 +148,17 @@ namespace
 		return n;
 	}
 
+	void LogRefusedRead(MemFile* f)
+	{
+		static int count = 0;
+		if (count++ < 20) Logger::Write("MP3 bridge: read refused (%s)", f ? ("file not open: " + f->name).c_str() : "unknown file object");
+	}
+
 	bool __fastcall P_Read(void* self, void*, void* out, uint32_t count)
 	{
 		Lock l;
 		MemFile* f = Find(self);
-		if (!f || !f->open || !out) return false;
+		if (!f || !f->open || !out) { LogRefusedRead(f); return false; }
 		return ReadLocked(f, out, count) == count;
 	}
 
@@ -157,7 +166,7 @@ namespace
 	{
 		Lock l;
 		MemFile* f = Find(self);
-		if (!f || !f->open || !out || !count) return false;
+		if (!f || !f->open || !out || !count) { LogRefusedRead(f); return false; }
 		const uint32_t wanted = *count;
 		*count = ReadLocked(f, out, wanted);
 		return *count > 0 || wanted == 0;
@@ -181,7 +190,12 @@ namespace
 	{
 		Lock l;
 		if (*static_cast<void**>(file) == g_proxyVTable) *static_cast<void**>(file) = reinterpret_cast<void*>(kRZFileVTable);
-		g_files.erase(file);
+		auto it = g_files.find(file);
+		if (it != g_files.end()) {
+			Logger::Write("MP3 bridge: done with '%s' (%llu bytes read)", it->second->name.c_str(),
+				static_cast<unsigned long long>(it->second->totalRead));
+			g_files.erase(it);
+		}
 	}
 
 	bool __cdecl Hook_FileExists(const cIGZString* path)
@@ -198,6 +212,10 @@ namespace
 
 	bool __fastcall Hook_ReaderOpen(void* reader, void* edx)
 	{
+		// The sound system calls Open again on a reader that is already open:
+		// the game then keeps the open file, and so must the bridge.
+		if (*(static_cast<uint8_t*>(reader) + kReaderOpenedOffset) != 0) return g_origOpen(reader, edx);
+
 		void* file = static_cast<uint8_t*>(reader) + kReaderFileOffset;
 		Detach(file);
 
