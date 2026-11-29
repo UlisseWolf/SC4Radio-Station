@@ -146,8 +146,9 @@ public:
 
 		const std::string pluginsDir = UserPluginDirectory();
 		const int customCount = StationCatalog::Scan(radioDir, pluginsDir);
+		// Always: it also drops the stations added to the game's Radio folder.
+		const int loaded = RadioHook::LoadStationsFrom(StationCatalog::LoaderDirs());
 		if (customCount > 0) {
-			const int loaded = RadioHook::LoadStationsFrom(StationCatalog::LoaderDirs());
 			Logger::Write("Custom stations in %s%s\\: %d found, %d loaded", pluginsDir.c_str(), StationCatalog::kStationsFolderName, customCount, loaded);
 		}
 		else {

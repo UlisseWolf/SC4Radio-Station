@@ -146,8 +146,10 @@ Plugins\160-radio-stations\
 - The number 160 is even, like the folders sc4pac installs packages into, so station packages can be installed
   there by sc4pac; files you put there by hand are left alone by sc4pac.
 - Restart the game to load new stations. The log lists each one: `Station 'Jazz FM': <path>`.
-- The game's own stations (`Region`, `Mayor` in `<SimCity 4 folder>\Radio\Stations`) keep working as before, shown
-  as **Genesis Wave FM** and **City Hall FM** with logos built into the plugin (`GameStationNames`).
+- From the game folder only the game's own music is played: the `Region` and `Mayor` stations
+  (`<SimCity 4 folder>\Radio\Stations`), shown as **Genesis Wave FM** and **City Hall FM** with logos built into the
+  plugin (`GameStationNames`). Stations added to `Radio\Stations` are not loaded (the log names them): put them in
+  `160-radio-stations` as packs.
 
 ### Making a pack
 

@@ -15,6 +15,9 @@ All notable changes to SC4Radio-Station are listed here, newest first. Versions 
   hidden files from them.
 - The hidden `.id` file and playlists go next to each pack (sc4pac replaces the package folder on update;
   they are written again at the next start).
+- **Only the game's own music plays from the game folder**: the Region and Mayor stations. Stations added to
+  `<SimCity 4>\Radio\Stations` are no longer loaded (the log names them); make packs of them for
+  `160-radio-stations`.
 - Packs store the **station name** (new entry `0x5AD10CA7`, written by `make_station_dat.py` and SC4 Modding Suite),
   so a station keeps its name and 4-character id wherever it is installed; without it, the `.sc4radio` file name.
   Of two packs with the same name, the first one found wins.

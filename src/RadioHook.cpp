@@ -521,7 +521,7 @@ bool RadioHook::ReloadStations()
 
 int RadioHook::LoadStationsFrom(const std::vector<std::string>& dirs)
 {
-	if (!g_ready || dirs.empty()) return 0;
+	if (!g_ready) return 0;
 	if (*reinterpret_cast<uintptr_t*>(kStationsSubdirPtr) != kStationsSubdirStr ||
 		*reinterpret_cast<uintptr_t*>(kMusicSubdirPtr) != kMusicSubdirStr) {
 		Logger::Write("Custom stations disabled: unexpected station loader data");
@@ -530,17 +530,29 @@ int RadioHook::LoadStationsFrom(const std::vector<std::string>& dirs)
 
 	// The game's own stations, normally loaded already by the radio's Init.
 	if (GetStationCount() == 0) ReloadStations();
+	// Only the game's own music is kept from the game folder: Region (krgn) and
+	// Mayor (kmay). Stations added to <SC4>\Radio\Stations\ are not supported.
 	std::vector<void*> gameStations;
 	for (uint32_t i = 0; i < GetStationCount(); ++i) {
 		void* station = Slot<GetStationByIndexFn>(kSlotGetStationByIndex)(g_radio, nullptr, i);
-		if (station) {
-			StationAddRef(station); // survives the loader's RemoveAllStations(true)
-			gameStations.push_back(station);
+		if (!station) continue;
+		StationKey key{};
+		const bool known = StationName4(station, key) &&
+			(std::memcmp(key.c, "krgn", 4) == 0 || std::memcmp(key.c, "kmay", 4) == 0);
+		if (!known) {
+			Logger::Write("Station '%s' in the game's Radio folder: not supported, ignored (custom stations go in Plugins\\160-radio-stations)", key.Str().c_str());
+			continue;
 		}
+		StationAddRef(station); // survives the loader's RemoveAllStations(true)
+		gameStations.push_back(station);
 	}
+	// The station playing now, if it is one of those kept.
 	void* current = nullptr;
 	uint32_t currentIndex;
-	if (GetCurrentStation(currentIndex) && currentIndex < gameStations.size()) current = gameStations[currentIndex];
+	if (GetCurrentStation(currentIndex) && currentIndex < GetStationCount()) {
+		void* playing = Slot<GetStationByIndexFn>(kSlotGetStationByIndex)(g_radio, nullptr, currentIndex);
+		for (void* station : gameStations) if (station == playing) current = station;
+	}
 
 	// Run the loader on each dir with the two path parts emptied. Each run
 	// starts with RemoveAllStations(true): the stations of the previous runs

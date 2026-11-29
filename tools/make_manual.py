@@ -237,8 +237,9 @@ def build(out, screenshot):
           box("Up to version 1.2.0 stations were folders of loose MP3 files in " + C("085-radio-stations") + ". "
               "Make a pack of each one with " + C("make_station_dat.py") + " (chapter 12) and put it in "
               + C("160-radio-stations") + "; the log names the old folders that are no longer loaded.", "note"),
-          box("The game's own stations, <i>Region</i> and <i>Mayor</i>, stay in the game folder "
-              "(" + C("SimCity 4\\Radio\\Stations") + ") and keep working as before.", "note")]
+          box("From the game folder only the game's own music plays: the <i>Region</i> and <i>Mayor</i> stations "
+              "(" + C("SimCity 4\\Radio\\Stations") + "). Stations added to that folder are not loaded (the log "
+              "names them): make packs of them and put them in " + C("160-radio-stations") + ".", "note")]
 
     # 4
     s += [CondPageBreak(70 * mm), P("4. Preparing the audio files", h1),

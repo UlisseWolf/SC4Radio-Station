@@ -91,10 +91,11 @@ namespace RadioHook
 	// 2 = jingle, 3 = commercial. Returns false if the station has none.
 	bool PlayClipNow(int kind);
 
-	// Adds the stations in <dir>\<station>\ for each dir (audio files directly
-	// in the station folder, a *.id file for the name) after the game's own
-	// stations, using the game's loader once per dir. Returns the number of
-	// stations added.
+	// Keeps only the game's Region and Mayor stations (stations added to the
+	// game's Radio\Stations folder are dropped) and adds the stations in
+	// <dir>\<station>\ for each dir (a *.id file for the name) after them, using
+	// the game's loader once per dir. Call it even with no dirs. Returns the
+	// number of stations added.
 	int LoadStationsFrom(const std::vector<std::string>& dirs);
 
 	// Gives a custom station its own commercials: the game builds the
