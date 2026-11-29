@@ -23,12 +23,16 @@ namespace StationCatalog
 	// The only folder of Plugins the custom stations are read from (even number:
 	// sc4pac can install station packages there; files put there by hand stay).
 	constexpr const char* kStationsFolderName = "160-radio-stations";
+	// Also read, but only for station packages installed by sc4pac
+	// (150-mods\<group>.<name>.<version>.sc4pac\*.sc4radio).
+	constexpr const char* kSc4pacModsFolderName = "150-mods";
 
 
 	// Reads the folder names of the game's stations (<gameRadioDir>\Stations\*)
 	// and finds the custom stations: every folder of
 	// <pluginsDir>\160-radio-stations\ with a .sc4radio pack (see StationPack),
-	// such as 160-radio-stations\Jazz FM\ or 160-radio-stations\<package>.sc4pac\.
+	// such as 160-radio-stations\Jazz FM\ or 160-radio-stations\<package>.sc4pac\,
+	// and the sc4pac package folders of <pluginsDir>\150-mods\ with a pack.
 	// Each gets a hidden 4-character .id file and the hidden playlists. The
 	// station is named after the name stored in the pack, else the .sc4radio
 	// file. Returns the number of custom stations.

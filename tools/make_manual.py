@@ -213,8 +213,8 @@ def build(out, screenshot):
     # 3
     s += [CondPageBreak(70 * mm), P("3. Where stations live", h1),
           P("Every custom station is a " + C(".sc4radio") + " pack in its own subfolder of "
-            + C("160-radio-stations") + ", in your <b>user</b> Plugins folder. The plugin looks for stations there "
-            "and nowhere else."),
+            + C("160-radio-stations") + ", in your <b>user</b> Plugins folder. The plugin looks for stations there, "
+            "and in " + C("150-mods") + " only for station packages installed by sc4pac (chapter 11)."),
           codeblock("Documents\\SimCity 4\\Plugins\\160-radio-stations\\\n"
                     "├── Jazz FM\\Jazz FM.sc4radio                  <- installed by hand\n"
                     "├── Rock City\\Rock City.sc4radio              <- another one\n"
@@ -224,7 +224,8 @@ def build(out, screenshot):
     s += bullets(["Put each pack in <b>its own folder</b>, directly in " + C("160-radio-stations") + ": the plugin "
                   "writes a hidden " + C(".id") + " file and hidden playlists next to it. A pack directly in "
                   + C("160-radio-stations") + ", or one folder deeper, is not read.",
-                  "Packs in any other folder of Plugins are not read.",
+                  "Packs in any other folder of Plugins are not read, nor packs in " + C("150-mods") + " that sc4pac "
+                  "did not install (outside a " + C(".sc4pac") + " package folder).",
                   "The station is named after the name stored in the pack (the folder name when the pack was "
                   "made), whatever the name of its folder.",
                   "If two packs have the same station name, the first one found wins; the log names the other one.",
@@ -466,20 +467,21 @@ def build(out, screenshot):
             "needs to be configured."),
           P("Sharing a station through sc4pac", h2),
           P("sc4pac installs each package into its own folder, such as "
-            + C("Plugins\\160-radio-stations\\your-name.radio-jazz-fm.1.0.0.sc4pac\\") + ", and ships DBPF files: the "
+            + C("Plugins\\150-mods\\your-name.radio-jazz-fm.1.0.0.sc4pac\\") + ", and ships DBPF files: the "
             + C(".sc4radio") + " pack, with its clips and logo inside, is exactly what it needs. The station keeps "
             "the name stored in the pack when the package is updated."),
           P("In the package's metadata, include the pack and depend on the plugin:", lead),
-          codeblock("subfolder: 160-radio-stations\n"
+          codeblock("subfolder: 150-mods\n"
                     "dependencies:\n"
                     "  - ulisse-wolf:sc4-radio-station\n"
                     "assets:\n"
                     "  - assetId: your-name-radio-jazz-fm\n"
                     "    include:\n"
                     '      - "/Jazz FM\\\\.sc4radio$"'),
-          box("The sc4pac Main channel accepts only the subfolders on its list, which does not include "
-              + C("160-radio-stations") + " yet: it has to be added there first, or a separate channel can declare "
-              "it.", "note")]
+          box("The plugin reads sc4pac station packages in " + C("150-mods") + ", which the sc4pac Main channel "
+              "accepts today, and in " + C("160-radio-stations") + ", once that subfolder is on the Main channel's "
+              "list (or in a channel that declares it). A station installed by hand in " + C("160-radio-stations")
+              + " wins over a package with the same station name.", "note")]
 
     # 12
     s += [CondPageBreak(70 * mm), P("12. Making the station pack", h1),

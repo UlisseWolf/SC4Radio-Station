@@ -7,7 +7,9 @@ All notable changes to SC4Radio-Station are listed here, newest first. Versions 
 
 - **Custom stations live in `Plugins\160-radio-stations`**, one `.sc4radio` pack per subfolder, installed by hand
   (`160-radio-stations\Jazz FM\Jazz FM.sc4radio`) or by **sc4pac** (`160-radio-stations\<package>.sc4pac\`).
-  Stations in any other folder are not read.
+  The plugin also reads the station packages sc4pac installed in **`Plugins\150-mods`** (the `.sc4pac` package
+  folders with a `.sc4radio` inside), a subfolder the sc4pac Main channel already accepts. Stations in any other
+  folder are not read; of two stations with the same name, the one in `160-radio-stations` wins.
   The `085-radio-stations` folder and stations of loose MP3 files are gone: make a pack of an old station with
   `make_station_dat.py`; the log names the old folders that are no longer loaded, and the plugin removes its old
   hidden files from them.

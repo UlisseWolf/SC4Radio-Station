@@ -271,6 +271,16 @@ int StationCatalog::Scan(const std::string& gameRadioDir, const std::string& plu
 		else if (HasAudio(dir)) Logger::Write("Folder '%s' has no .sc4radio pack: ignored (make one with make_station_dat.py)", sub.c_str());
 	}
 
+	// Plugins\150-mods\: only the station packages installed by sc4pac
+	// (<group>.<name>.<version>.sc4pac\ folders with a .sc4radio directly inside).
+	// Read after 160-radio-stations, so a station installed by hand wins.
+	const std::string modsFolder = plugins + kSc4pacModsFolderName + "\\";
+	for (const std::string& sub : SubFolders(modsFolder)) {
+		if (sub.size() <= 7 || _stricmp(sub.c_str() + sub.size() - 7, ".sc4pac") != 0) continue;
+		const std::string dir = modsFolder + sub + "\\";
+		if (!FirstMatch(dir + "*.sc4radio").empty()) dirs.push_back(dir);
+	}
+
 	int count = 0;
 	std::set<std::string> bases;
 	std::set<std::string> stationDirs;
@@ -299,11 +309,13 @@ int StationCatalog::Scan(const std::string& gameRadioDir, const std::string& plu
 
 	// The game's loader reads every subfolder of a base folder that has a .id
 	// file: remove the plugin's old .id files from folders that are no longer
-	// stations (loose-MP3 stations of versions up to 1.2.0, emptied packs).
+	// stations (emptied packs, packs moved away). Only folders the plugin wrote
+	// its playlist in are touched (150-mods holds every other sc4pac package too).
 	for (const std::string& base : bases) {
 		for (const std::string& sub : SubFolders(base)) {
 			const std::string dir = base + sub + "\\";
-			if (!stationDirs.count(Lower(dir))) RemoveStationFiles(dir);
+			if (stationDirs.count(Lower(dir))) continue;
+			if (GetFileAttributesA((dir + StationPack::kPlaylistName).c_str()) != INVALID_FILE_ATTRIBUTES) RemoveStationFiles(dir);
 		}
 		g_loaderDirs.push_back(base);
 	}

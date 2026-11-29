@@ -130,7 +130,9 @@ The game pauses while the dialog is open, as with its other dialogs.
 > and stations of loose MP3 files are gone. Make a pack of an old station folder with `make_station_dat.py` (below).
 
 Custom stations live in **`Plugins\160-radio-stations`** (the plugin creates it at the first start), one
-**`.sc4radio` file** (a station pack) per subfolder. Stations in any other folder are not read.
+**`.sc4radio` file** (a station pack) per subfolder. The plugin also reads the station packages that **sc4pac**
+installed in `Plugins\150-mods` (`<group>.<name>.<version>.sc4pac` folders with a `.sc4radio` inside). Stations in
+any other folder, or not installed by sc4pac in `150-mods`, are not read.
 
 ```
 Plugins\160-radio-stations\
@@ -204,20 +206,24 @@ The format is a DBPF 1.0 archive with the songs stored uncompressed (see [`src/S
 ### Distributing a station with sc4pac
 
 sc4pac installs a package into `Plugins\<subfolder>\<group>.<name>.<version>.sc4pac\` and ships DBPF files, so a
-station is one `.sc4radio` pack: include it in the metadata with `subfolder: 160-radio-stations` and depend on the
-plugin. sc4pac replaces the package
+station is one `.sc4radio` pack: include it in the metadata and depend on the plugin. The plugin reads sc4pac
+packages in two subfolders:
+
+- `150-mods`, which the sc4pac Main channel already accepts: use it today;
+- `160-radio-stations`, once it is on the Main channel's list of subfolders (sc4pac-actions `lint.py`), or in a
+  channel that declares it with `subfolders:` in its lint configuration.
+
+sc4pac replaces the package
 folder on every update; the plugin writes its hidden files again at the next start, and the station keeps its name
 and its 4-character id. If two packs have the same station name, the first one found wins (the log says so).
 
-Example metadata. The sc4pac Main channel accepts only the subfolders in its list, which does not have
-`160-radio-stations` yet: it has to be added there (sc4pac-actions `lint.py`), or a channel can declare it with
-`subfolders:` in its lint configuration.
+Example metadata:
 
 ```yaml
 group: your-name
 name: radio-jazz-fm
 version: "1.0.0"
-subfolder: 160-radio-stations
+subfolder: 150-mods
 dependencies:
   - ulisse-wolf:sc4-radio-station
 assets:
