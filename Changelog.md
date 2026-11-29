@@ -1,0 +1,29 @@
+# Changelog
+
+All notable changes to SC4Radio-Station are listed here, newest first. Versions follow
+[Semantic Versioning](https://semver.org).
+
+## 0.1.0
+
+First version. Not yet tested in game.
+
+- Lock a radio station: the game's automatic switching between the Region and Mayor stations is redirected to the
+  station you picked, so only its music plays.
+- *Radio Station* dialog in the game's style (`SC4RadioStation.dat`), opened with the `Radio` cheat: station list,
+  previous / next / skip song, music and sound effect on/off and volume, Accept / Cancel.
+- Radio button over the game window (region view and cities) that opens the dialog; `ShowIcon`, `IconX`, `IconY`.
+- Volumes through the game's audio preferences and apply function, with the ranges of its audio tuning.
+- Cheats: `Radio` (dialog), `Radio <station>` (by number, folder name or 4-character id), `Radio auto`,
+  `RadioNext`, `RadioPrev`, `RadioSkip`.
+- Song that is playing in the dialog: title and artist from the ID3v2 / ID3v1 tags, or the file name; refreshed
+  every second.
+- Languages: the game's own strings for the texts it already has (Radio Station, Volume, Music, Sound, Accept,
+  Cancel); the plugin's other texts as LTEXT in English and Italian (English group + language ID).
+- Station logos: `logo.png` or the first image in the station folder, fitted into 96 × 96; a logo with the initials
+  when there is none. Shown in the dialog with the station that is playing.
+- Custom stations from `Plugins\085-radio-stations`: one folder of audio files per station, named after the folder,
+  loaded with the game's station loader after the game's own stations; the plugin manages hidden `.id` files.
+- `SC4RadioStation.ini` with `Station` and `RememberStation`; `SC4RadioStation.log` next to the
+  DLL.
+- Checks the game build at startup and stays off on any version other than 1.1.641.
+- License: GNU Lesser General Public License, version 2.1.

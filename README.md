@@ -1,1 +1,323 @@
 # SC4Radio-Station
+
+**Pick a radio station in SimCity 4 and hear only its music.**
+
+[![Build](https://github.com/UlisseWolf/SC4Radio-Station/actions/workflows/build.yml/badge.svg?branch=master)](https://github.com/UlisseWolf/SC4Radio-Station/actions/workflows/build.yml)
+[![License: LGPL v2.1](https://img.shields.io/badge/License-LGPL_v2.1-blue.svg)](LICENSE)
+![Platform](https://img.shields.io/badge/platform-Windows%20(x86)-lightgrey)
+![Game](https://img.shields.io/badge/SimCity%204-1.1.641-green)
+
+SC4Radio-Station is a DLL plugin for SimCity 4 Deluxe / Rush Hour (version 1.1.641). By default the game decides the
+music for you: the *Region* station plays in the region view and the *Mayor* station in a city. With this plugin you
+choose the station yourself, it keeps playing when you switch views, and adding a station takes nothing more than a
+folder of MP3 files.
+
+The idea comes from [ExtendedRadio](https://github.com/AlphaGaming7780/ExtendedRadio) for Cities: Skylines II. The
+plugin is built on the [gzcom-dll](https://github.com/SC4SDK/gzcom-dll) SDK.
+
+> **Status:** version 0.1.0 is built from a static analysis of the game executable and has not been tested in game
+> yet. Bug reports are welcome.
+
+---
+
+## Contents
+
+- [Features](#features)
+- [Requirements](#requirements)
+- [Installation](#installation)
+- [Usage](#usage)
+- [Adding a station](#adding-a-station)
+- [Configuration](#configuration)
+- [How it works](#how-it-works)
+- [Building from source](#building-from-source)
+- [Releases](#releases)
+- [Troubleshooting](#troubleshooting)
+- [Contributing](#contributing)
+- [Changelog](Changelog.md)
+- [Credits](#credits)
+- [License](#license)
+
+## Features
+
+- **Lock a station.** The station you choose keeps playing in the region view and in every city; the game's automatic
+  switching is redirected to it.
+- **Custom stations without configuration.** A folder of MP3 files in `Plugins\085-radio-stations` is a station,
+  named after the folder, with its logo taken from an image in the folder. No `.ini`, `.id` or DAT file to write.
+- **Radio button.** A radio icon over the game window, in the region view and in cities, opens the dialog with one
+  click; position and visibility are set in the INI.
+- **In-game dialog.** A *Radio Station* window in the game's own style: pick a station, previous / next / skip song,
+  and the music and sound effect volumes, with Accept and Cancel.
+- **Quick controls.** Pick, cycle and skip straight from the cheat box (Ctrl+X).
+- **Remembers your choice.** The station is saved in `SC4RadioStation.ini` and locked again at the next start.
+- **Safe.** It patches one entry of the radio's function table, checks the game build first and stays off (with a
+  line in the log) on any version other than 1.1.641. No file of the game folder is modified.
+
+## Requirements
+
+- SimCity 4 Deluxe or Rush Hour, **version 1.1.641** (Windows; the Steam and GOG versions are 641).
+- Windows 10 or 11.
+- Music turned on in the game's audio options.
+
+## Installation
+
+1. Download `SC4RadioStation.dll`, `SC4RadioStation.dat` and `SC4RadioStation.ini` from the
+   [releases](../../releases), or [build them](#building-from-source).
+2. Copy the three files to the **top level** of the Plugins folder (`Documents\SimCity 4\Plugins`), not to a
+   subfolder: the game loads DLL plugins only from there. `SC4RadioStation.dat` holds the dialog and the radio
+   button.
+3. Start the game. `SC4RadioStation.log` appears next to the DLL and lists the stations it found:
+   ```
+   SC4Radio-Station 0.1.0
+   Radio directory: C:\...\SimCity 4 Deluxe Edition\Radio\
+   Station 1: 'Mayor' (id kmay)
+   Station 2: 'Region' (id krgn)
+   ```
+
+## Usage
+
+Click the **radio button** in the top-right corner of the game window (region view or city) to open the
+**Radio Station** dialog. The cheat `Radio` (Ctrl+X) opens it too.
+
+![Radio button](ui/RadioIcon.png)
+
+| Control | Effect |
+|---|---|
+| Station list | *Automatic (game default)* or any station; the choice applies at once. |
+| Logo, Now playing | Logo and name of the station that is playing, and the song: title and artist from the MP3's tags, or the file name. Updated every second. |
+| Previous / Next | Locks the previous / next station. |
+| Skip Song | Next song of the current station. |
+| Music, Sound Effects | On/off and volume, the same settings as the game's Audio Options. |
+| Accept / Cancel | Keep the changes, or go back to the station and volumes you had when the dialog opened. |
+
+The same actions are available as commands in the cheat box:
+
+| Command | Effect |
+|---|---|
+| `Radio` | Opens the dialog (without `SC4RadioStation.dat`, a plain list of the stations). |
+| `Radio <station>` | Locks a station: its number in the list, its folder name or its 4-character id (`Radio 2`, `Radio Jazz`, `Radio krgn`). |
+| `Radio auto` | Back to the game's behaviour: Region music in the region view, Mayor music in cities. |
+| `RadioNext` / `RadioPrev` | Locks the next / previous station. |
+| `RadioSkip` | Skips to the next song. |
+
+The game pauses while the dialog is open, as with its other dialogs.
+
+## Adding a station
+
+Custom stations live in the **`085-radio-stations`** folder of your Plugins folder
+(`Documents\SimCity 4\Plugins\085-radio-stations`; the plugin creates it at the first start). Each subfolder is a
+station:
+
+```
+Plugins\085-radio-stations\
+├── Jazz FM\             the folder name is the station name
+│   ├── logo.png         the station logo (optional)
+│   ├── track01.mp3
+│   └── track02.mp3
+└── Rock City\
+    ├── track01.mp3
+    ├── DJ\              optional, like the game's stations
+    ├── Jingle\          optional
+    └── Commercials\     optional
+```
+
+- Put the audio files **directly in the station folder**. The game plays `.mp3`, `.wav` and `.xa` files and `.m3u` /
+  `.pls` playlists.
+- **Logo:** `logo.png`, or else the first `.png`, `.jpg`, `.jpeg`, `.bmp` or `.gif` image in the station folder. Any
+  size works: it is fitted into a 96 × 96 square, keeping its proportions (a square image looks best). Without an
+  image, the plugin draws a logo with the station's initials; the game's Region and Mayor stations get one too.
+- Restart the game to load new stations.
+- Nothing else is needed. The game identifies stations by a 4-character name read from a `.id` file, so the plugin
+  writes a hidden one in each station folder (and renames it if two stations would clash). You never edit it.
+- The number 085 follows the [sc4pac](https://memo33.github.io/sc4pac/) convention: odd-numbered folders are for
+  files installed by hand and are never touched by sc4pac.
+- The game's own stations (`Region`, `Mayor` in `<SimCity 4 folder>\Radio\Stations`) keep working as before. The
+  track check boxes of the game's audio options cover only those two; a custom station plays every file in its folder.
+
+To share a station, zip its folder: whoever receives it extracts it into `085-radio-stations`.
+
+## Languages
+
+The dialog follows the language of the game:
+
+- Texts the game already has (*Radio Station*, *Volume*, *Music*, *Sound*, *Accept*, *Cancel*) come from the game's
+  own strings, so they appear in whatever language SimCity 4 is installed in.
+- The plugin's other texts are LTEXT resources in `SC4RadioStation.dat`, in English and Italian. A translation is
+  stored in the English group plus the game's language ID, the same convention as the game's localized strings;
+  missing translations fall back to English.
+
+To add a language, add its texts to `TEXTS` and its offset to `LANGUAGES` in `tools/build_dat.py`, then rebuild the
+DAT. Language IDs: 1 English, 2 UK English, 3 French, 4 German, 5 Italian, 6 Spanish, 7 Dutch, 8 Danish, 9 Swedish,
+10 Norwegian, 11 Finnish, 13 Russian, 14 Portuguese, 15 Japanese, 16 Polish, 17 Simplified Chinese, 18 Traditional
+Chinese, 19 Thai, 20 Korean.
+
+Station names, song titles and artists are shown as they are: folder names in the Windows code page, tags in their
+own encoding, all converted to UTF-8 for the game's UI.
+
+## Configuration
+
+`SC4RadioStation.ini`, next to the DLL:
+
+```ini
+[RadioStation]
+Station=auto
+RememberStation=true
+ShowIcon=true
+IconX=-8
+IconY=8
+```
+
+| Key | Default | Description |
+|---|---|---|
+| `Station` | `auto` | Station locked at startup: folder name or 4-character id; `auto` keeps the game's behaviour. |
+| `RememberStation` | `true` | Saves the station chosen in the dialog or with the cheats to `Station`. |
+| `ShowIcon` | `true` | Shows the radio button over the game window. |
+| `IconX`, `IconY` | `-8`, `8` | Button position in pixels from the left / top edge of the game window; a negative value is measured from the right / bottom edge. |
+
+## How it works
+
+The game's radio is the `cRZRadio` system service (`0x1D07B39F`). When you enter a city or go back to the region,
+the game sends `kMessageSetRadioStation`, whose handler calls `SetStation("kmay")` or `SetStation("krgn")`. That call
+resolves the name to an index and goes through `cIGZRadio::SetStation(index)`, slot 14 of the radio's vtable.
+
+SC4Radio-Station replaces that slot. While a station is locked, any index the game asks for is replaced with the
+locked station's; the plugin's own calls use the original function. At startup it checks the vtables and the address
+of every slot it uses, and does nothing if they do not match the 1.1.641 executable.
+
+The volumes use the game's preferences (`SC4Preferences`, audio section) and the same function the Audio Options
+dialog calls to apply them, with the volume ranges of the game's audio tuning, so both dialogs always agree. The
+dialog is a UI script (`ui/RadioStation.ui`) built from the attributes of the game's Audio Options window and packed
+into `SC4RadioStation.dat`. The radio button is a second script (`ui/RadioIcon.ui`) created as a child of the game's
+main window after every `PostRegionInit` / `PostCityInit` message and brought to the front; its image is a
+4-frame strip (disabled, normal, pressed, highlighted) like the game's toolbar icons.
+
+Custom stations are loaded with the game's own station loader: the plugin points the radio at
+`085-radio-stations`, empties the loader's `Stations\` and `Music\` path parts so that it scans that folder and
+reads the music from each station folder, then puts the game's stations back in front of the new ones.
+
+The song line reads the file the radio is playing from the radio itself and the title and artist from the file's
+ID3v2 or ID3v1 tags, refreshed by a one-second Windows timer while the dialog is open.
+
+A GZWinBMP window shows its image without scaling, so the plugin fits each logo into 96 × 96 with Windows Imaging
+Component, saves it as a PNG in `%TEMP%\SC4RadioStation`, loads it with the game's Gimex image loader (the same call
+the game uses for images read from disk) and hands the buffer to the dialog's logo window.
+
+The addresses and the analysis of the executable are documented in [docs/exe-analysis.md](docs/exe-analysis.md).
+
+## Building from source
+
+Visual Studio 2022 with the *Desktop development with C++* workload. The game is 32-bit, so the DLL must be built
+for **x86 (Win32)**. The game's interfaces follow the MSVC ABI: MinGW builds compile but must not be used in game.
+
+**Get the source**
+
+The [gzcom-dll](https://github.com/SC4SDK/gzcom-dll) SDK is a git submodule in `vendor/gzcom-dll`, so clone with
+submodules:
+
+```sh
+git clone --recursive -b staging https://github.com/UlisseWolf/SC4Radio-Station.git
+```
+
+In a copy cloned without `--recursive`, run `git submodule update --init`. A ZIP downloaded from GitHub does not
+contain the submodule.
+
+**CMake**
+
+```sh
+cmake -S . -B build -A Win32
+cmake --build build --config Release
+```
+
+The DLL is `build\Release\SC4RadioStation.dll`.
+
+**Dialog**
+
+`SC4RadioStation.dat` is in the repository. After changing the layouts in `tools/make_ui.py` or the icon in
+`tools/make_icon.py`, rebuild it with Python 3 (the icon needs [Pillow](https://pypi.org/project/pillow/)):
+
+```sh
+python tools/make_icon.py
+python tools/make_ui.py
+python tools/build_dat.py
+```
+
+## Releases
+
+The workflows in `.github/workflows` run only for the `master` branch:
+
+- `build.yml` builds the DLL on every push to `master` and every pull request into `master`, and keeps it as a
+  workflow artifact with `SC4RadioStation.dat` and `SC4RadioStation.ini`. Work on `staging` is built when it is merged or proposed into
+  `master`.
+- `release.yml` runs for a `vMAJOR.MINOR.PATCH` tag (or `v1.0.0-rc.1` for a prerelease). It refuses tags on commits
+  that are not in `master` and tags that do not match `kModVersion` in `src/Version.h`. Then the reusable workflow of
+  [sc4-dll-actions](https://github.com/memo33/sc4-dll-actions) builds a zip with the DLL, the DAT, the INI, README, changelog,
+  licenses and `SHA256SUMS.txt`, attests the zip and the DLL, and leaves them in a draft release.
+
+To release, merge `staging` into `master`, then tag the merge commit and push the tag:
+
+```sh
+git checkout master && git merge staging && git push origin master
+git tag v0.1.0 && git push origin v0.1.0
+```
+
+Anyone can check a download:
+
+```sh
+gh attestation verify SC4RadioStation-v0.1.0-win32.zip --repo UlisseWolf/SC4Radio-Station \
+  --deny-self-hosted-runners --signer-repo memo33/sc4-dll-actions \
+  --signer-digest c7aa3d2d748a9bd52a573a79f1f6ba78dde6f25f
+```
+
+Publishing the draft starts `sc4pac.yml`, which updates the package in an
+[sc4pac](https://memo33.github.io/sc4pac/) channel with
+[sc4pac-release-action](https://github.com/caspervg/sc4pac-release-action). It skips prereleases and is off until:
+
+1. a fork of the channel exists (default `sebamarynissen/simtropolis-channel`),
+2. the environment `sc4pac` (tags `v*` only) has the secret `SC4PAC_FORK_TOKEN`, a fine-grained token with
+   *Contents: Read and write* on that fork,
+3. the repository variable `SC4PAC_ASSET_ID` names the release zip's asset in the channel (`SC4PAC_CHANNEL` for
+   another channel).
+
+Dependabot proposes updates of the actions to `master` once a month.
+
+## Troubleshooting
+
+| Problem | What to check |
+|---|---|
+| No `SC4RadioStation.log` | The DLL must be at the top level of `Plugins`, not in a subfolder. |
+| `Unsupported game build` in the log | Only version 1.1.641 is supported. |
+| A logo is not shown | The log says if the image could not be read (`Cannot read the logo`); the default logo is used instead. Convert the image to PNG. |
+| A station is missing from the list | It must be a subfolder of `Plugins\085-radio-stations` with audio files directly inside (not in a `Music` subfolder); the log says why a folder was skipped. Restart the game after adding it. |
+| `Radio` does nothing | Type the command in the Ctrl+X box, without extra characters before it. |
+| `Radio` shows a plain list instead of the dialog, or no radio button | `SC4RadioStation.dat` is missing from the top level of `Plugins`. |
+| The radio button covers something | Move it with `IconX` / `IconY`, or hide it with `ShowIcon=false`. |
+| The volume controls are greyed out | The log says why (`Volume controls disabled`); the station controls still work. |
+| No music at all | Music must be on in the game's audio options, and the station's `Music` folder must contain supported files. |
+
+## Contributing
+
+Issues and pull requests are welcome. Please:
+
+- keep calls into the radio on the verified vtable slots of `src/RadioHook.cpp`, and document new addresses in
+  `docs/exe-analysis.md`;
+- test with SimCity 4 1.1.641 and describe the test in the pull request.
+
+## Credits
+
+- [gzcom-dll](https://github.com/SC4SDK/gzcom-dll) by the SC4SDK contributors, from the original SDK by
+  [nsgomez](https://github.com/nsgomez/gzcom-dll): the game interfaces the plugin uses.
+- [ExtendedRadio](https://github.com/AlphaGaming7780/ExtendedRadio) by AlphaGaming7780: the inspiration for custom
+  stations and radio controls.
+- [sc4-seamless-region](https://github.com/caspervg/sc4-seamless-region) by caspervg: the GitHub workflows, and
+  [sc4-dll-actions](https://github.com/memo33/sc4-dll-actions) by memo33: the attested release build.
+
+## License
+
+SC4Radio-Station is released under the [GNU Lesser General Public License, version 2.1](LICENSE).
+
+Third-party code in `vendor/`:
+
+| Component | License |
+|---|---|
+| [gzcom-dll](https://github.com/SC4SDK/gzcom-dll) SDK (`vendor/gzcom-dll`, git submodule) | LGPL 2.1, see `vendor/gzcom-dll/LICENSE` |
+
+SimCity 4 is a trademark of Electronic Arts Inc. This project is not affiliated with or endorsed by Electronic Arts.

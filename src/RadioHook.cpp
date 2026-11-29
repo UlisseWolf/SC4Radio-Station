@@ -1,0 +1,356 @@
+// SC4Radio-Station - low level access to the game's radio (cRZRadio).
+// Addresses: SimCity 4.exe 1.1.641, image base 0x400000. See docs/exe-analysis.md.
+#include "RadioHook.h"
+#include "Logger.h"
+#include "cIGZFrameWork.h"
+#include "cRZBaseString.h"
+#include <windows.h>
+#include <cstring>
+#include <vector>
+
+namespace
+{
+	// cRZRadio system service
+	constexpr uint32_t kRadioServiceID = 0x1D07B39F; // kRZRadioDefaultServiceId
+	constexpr uint32_t kGZIID_cIGZRadio = 0xE0510260;
+
+	// cRZRadio object layout: +0x00 cIGZSystemService vtable, +0x1C cIGZRadio vtable
+	constexpr uintptr_t kRadioServiceVTable = 0x00ACC3C0;
+	constexpr uintptr_t kRadioIfaceVTable = 0x00ACC310;
+	constexpr uintptr_t kStationVTable = 0x00ACC290;
+	constexpr uint32_t kRadioIfaceOffset = 0x1C;
+
+	// Verified cIGZRadio slots (index into kRadioIfaceVTable)
+	enum RadioSlot : uint32_t
+	{
+		kSlotPlayNextSong = 8,          // bool (bool)
+		kSlotGetCurrentStationIdx = 9,  // bool (uint32_t&)
+		kSlotGetStationByIndex = 12,    // cIGZRadioStation* (uint32_t)
+		kSlotSetStationByName = 13,     // bool (const char* name4, intptr_t* fade) -> calls slot 14
+		kSlotSetStationByIndex = 14,    // bool (uint32_t index)
+		kSlotGetStationCount = 17,      // int32_t ()
+		kSlotAddStation = 19,           // bool (cIGZRadioStation*) - takes over the caller's reference
+		kSlotRemoveAllStations = 22,    // bool (bool release)
+		kSlotSetRadioDirectory = 29,    // bool (cIGZString const&)
+	};
+
+	// Original function addresses expected in those slots (build check).
+	struct ExpectedSlot { uint32_t slot; uintptr_t addr; };
+	constexpr ExpectedSlot kExpected[] = {
+		{ kSlotPlayNextSong,         0x008D312A },
+		{ kSlotGetCurrentStationIdx, 0x008D300B },
+		{ kSlotGetStationByIndex,    0x008D3048 },
+		{ kSlotSetStationByName,     0x008D490B },
+		{ kSlotSetStationByIndex,    0x008D3066 },
+		{ kSlotGetStationCount,      0x008D30C7 },
+		{ kSlotAddStation,           0x008D38E5 },
+		{ kSlotRemoveAllStations,    0x008D3733 },
+		{ kSlotSetRadioDirectory,    0x008D3673 },
+		{ 32,                        0x008D5092 }, // GetCurrentSong: layout below
+	};
+
+	// Path parts used only by the station loader (0x8D49F8): it scans
+	// <radio dir> + "Stations\" and reads each station's music from
+	// <station dir> + "Music\". Pointing them at "" makes it scan <radio dir>
+	// itself and read the music from the station folder.
+	constexpr uintptr_t kStationsSubdirPtr = 0x00B16048;
+	constexpr uintptr_t kStationsSubdirStr = 0x00ACC1C8; // "Stations\"
+	constexpr uintptr_t kMusicSubdirPtr = 0x00B1604C;
+	constexpr uintptr_t kMusicSubdirStr = 0x00ACC1C0;    // "Music\"
+
+	constexpr uint32_t kServiceSlotLoadStations = 16; // 0x8D49F8, bool ()
+	constexpr uintptr_t kLoadStationsAddr = 0x008D49F8;
+	constexpr uint32_t kStationSlotGetName4 = 9;      // 0x8D2E5F, void (char* out4)
+	constexpr uintptr_t kStationGetName4Addr = 0x008D2E5F;
+
+	// The radio stores its directory as a [begin, end) char range at +0x38/+0x3C
+	// of the cIGZRadio sub-object (see GetRadioDirectory, 0x8D36D3).
+	constexpr uint32_t kRadioDirBegin = 0x38;
+	constexpr uint32_t kRadioDirEnd = 0x3C;
+
+	// The current song (set by SetCurrentSong, slot 33, from 0x8D3132 when a
+	// file starts) is a cRZString at +0x58: char range [begin, end) at
+	// +0x5C/+0x60; GetCurrentSong (slot 32, 0x8D5092) returns it only while the
+	// byte at +0x6C is set. Slot 32 copies with a non-virtual cRZString
+	// assignment (0x424380), so it must not get one of our strings: read it here.
+	constexpr uint32_t kSongBegin = 0x5C;
+	constexpr uint32_t kSongEnd = 0x60;
+	constexpr uint32_t kSongPlaying = 0x6C;
+
+	// __thiscall emulated with __fastcall + dummy EDX: identical on MSVC and GCC.
+	typedef bool(__fastcall* SetStationByIndexFn)(void* self, void* edx, uint32_t index);
+	typedef bool(__fastcall* GetCurrentStationIdxFn)(void* self, void* edx, uint32_t& index);
+	typedef void*(__fastcall* GetStationByIndexFn)(void* self, void* edx, uint32_t index);
+	typedef int32_t(__fastcall* GetStationCountFn)(void* self, void* edx);
+	typedef bool(__fastcall* PlayNextSongFn)(void* self, void* edx, bool b);
+	typedef bool(__fastcall* LoadStationsFn)(void* self, void* edx);
+	typedef void(__fastcall* GetName4Fn)(void* self, void* edx, char* out4);
+	typedef bool(__fastcall* AddStationFn)(void* self, void* edx, void* station);
+	typedef bool(__fastcall* RemoveAllStationsFn)(void* self, void* edx, bool release);
+	typedef bool(__fastcall* SetRadioDirectoryFn)(void* self, void* edx, const cIGZString& dir);
+	typedef uint32_t(__fastcall* RefCountFn)(void* self, void* edx);
+
+	// cIGZUnknown::AddRef / Release of a station (vtable slots 1 and 2).
+	void StationAddRef(void* station) { reinterpret_cast<RefCountFn>((*reinterpret_cast<uintptr_t**>(station))[1])(station, nullptr); }
+
+	void* g_radio = nullptr; // cIGZRadio sub-object
+	bool g_ready = false;
+	bool g_hooked = false;
+	bool g_bypass = false;
+	bool g_hasLock = false;
+	bool g_hasGameRequest = false;
+	uint32_t g_lastGameRequest = 0; // station the game itself asked for
+	RadioHook::StationKey g_lock{};
+	SetStationByIndexFn g_origSetStationByIndex = nullptr;
+
+	uintptr_t* RadioVTable() { return *reinterpret_cast<uintptr_t**>(g_radio); }
+
+	template <typename T>
+	T Slot(uint32_t slot) { return reinterpret_cast<T>(RadioVTable()[slot]); }
+
+	bool StationName4(void* station, RadioHook::StationKey& out)
+	{
+		if (!station) return false;
+		uintptr_t vt = *reinterpret_cast<uintptr_t*>(station);
+		if (vt != kStationVTable || reinterpret_cast<uintptr_t*>(vt)[kStationSlotGetName4] != kStationGetName4Addr) {
+			return false;
+		}
+		reinterpret_cast<GetName4Fn>(kStationGetName4Addr)(station, nullptr, out.c);
+		return true;
+	}
+
+	// Replacement for cIGZRadio::SetStation(uint32_t index) (slot 14).
+	// SetStation(name, fade) (slot 13) resolves the name and calls this slot,
+	// so every station change made by the game passes through here.
+	bool __fastcall Hook_SetStationByIndex(void* self, void* edx, uint32_t index)
+	{
+		if (!g_bypass) {
+			g_lastGameRequest = index;
+			g_hasGameRequest = true;
+		}
+		if (!g_bypass && g_hasLock) {
+			uint32_t locked;
+			if (RadioHook::FindStation(g_lock, locked)) {
+				if (locked != index) {
+					RadioHook::StationKey requested{};
+					RadioHook::GetStationKey(index, requested);
+					Logger::Write("Game requested station '%s' -> keeping '%s'", requested.Str().c_str(), g_lock.Str().c_str());
+				}
+				index = locked;
+			}
+		}
+		return g_origSetStationByIndex(self, edx, index);
+	}
+}
+
+bool RadioHook::StationKey::operator==(const StationKey& o) const
+{
+	return std::memcmp(c, o.c, 4) == 0;
+}
+
+bool RadioHook::Init(cIGZFrameWork* pFramework)
+{
+	if (g_ready) return true;
+	if (!pFramework) return false;
+
+	void* radio = nullptr;
+	if (!pFramework->GetSystemService(kRadioServiceID, kGZIID_cIGZRadio, &radio) || !radio) {
+		Logger::Write("Radio service 0x%08X not found", kRadioServiceID);
+		return false;
+	}
+	// GetSystemService AddRef'd it; the service lives as long as the game, keep the pointer.
+	g_radio = radio;
+
+	uintptr_t* vt = RadioVTable();
+	uintptr_t* serviceVt = *reinterpret_cast<uintptr_t**>(static_cast<char*>(g_radio) - kRadioIfaceOffset);
+	if (reinterpret_cast<uintptr_t>(vt) != kRadioIfaceVTable || reinterpret_cast<uintptr_t>(serviceVt) != kRadioServiceVTable) {
+		Logger::Write("Unsupported game build: radio vtable %p (expected %08X). Only SimCity 4 1.1.641 is supported.", vt, (unsigned)kRadioIfaceVTable);
+		return false;
+	}
+	for (const ExpectedSlot& e : kExpected) {
+		if (vt[e.slot] != e.addr) {
+			Logger::Write("Unsupported game build: radio slot %u = %08X (expected %08X)", e.slot, (unsigned)vt[e.slot], (unsigned)e.addr);
+			return false;
+		}
+	}
+	g_origSetStationByIndex = reinterpret_cast<SetStationByIndexFn>(vt[kSlotSetStationByIndex]);
+	g_ready = true;
+	return true;
+}
+
+bool RadioHook::IsReady() { return g_ready; }
+
+bool RadioHook::InstallHook()
+{
+	if (!g_ready) return false;
+	if (g_hooked) return true;
+
+	uintptr_t* slot = &RadioVTable()[kSlotSetStationByIndex];
+	DWORD oldProtect;
+	if (!VirtualProtect(slot, sizeof(*slot), PAGE_READWRITE, &oldProtect)) {
+		Logger::Write("VirtualProtect failed (%lu)", GetLastError());
+		return false;
+	}
+	*slot = reinterpret_cast<uintptr_t>(&Hook_SetStationByIndex);
+	VirtualProtect(slot, sizeof(*slot), oldProtect, &oldProtect);
+	FlushInstructionCache(GetCurrentProcess(), slot, sizeof(*slot));
+	g_hooked = true;
+	return true;
+}
+
+void RadioHook::SetLockedStation(const StationKey* key)
+{
+	g_hasLock = key != nullptr;
+	if (key) g_lock = *key;
+}
+
+bool RadioHook::GetLockedStation(StationKey& out)
+{
+	if (g_hasLock) out = g_lock;
+	return g_hasLock;
+}
+
+uint32_t RadioHook::GetStationCount()
+{
+	if (!g_ready) return 0;
+	int32_t n = Slot<GetStationCountFn>(kSlotGetStationCount)(g_radio, nullptr);
+	return n > 0 ? static_cast<uint32_t>(n) : 0;
+}
+
+bool RadioHook::GetStationKey(uint32_t index, StationKey& out)
+{
+	if (!g_ready) return false;
+	void* station = Slot<GetStationByIndexFn>(kSlotGetStationByIndex)(g_radio, nullptr, index);
+	return StationName4(station, out);
+}
+
+bool RadioHook::FindStation(const StationKey& key, uint32_t& index)
+{
+	const uint32_t count = GetStationCount();
+	for (uint32_t i = 0; i < count; ++i) {
+		StationKey k;
+		if (GetStationKey(i, k) && k == key) {
+			index = i;
+			return true;
+		}
+	}
+	return false;
+}
+
+bool RadioHook::GetLastGameRequest(uint32_t& index)
+{
+	if (g_hasGameRequest) index = g_lastGameRequest;
+	return g_hasGameRequest;
+}
+
+bool RadioHook::GetCurrentStation(uint32_t& index)
+{
+	if (!g_ready) return false;
+	return Slot<GetCurrentStationIdxFn>(kSlotGetCurrentStationIdx)(g_radio, nullptr, index);
+}
+
+bool RadioHook::SwitchToStation(uint32_t index)
+{
+	if (!g_ready || index >= GetStationCount()) return false;
+	g_bypass = true;
+	bool ok = g_origSetStationByIndex(g_radio, nullptr, index);
+	g_bypass = false;
+	return ok;
+}
+
+bool RadioHook::PlayNextSong()
+{
+	if (!g_ready) return false;
+	return Slot<PlayNextSongFn>(kSlotPlayNextSong)(g_radio, nullptr, true);
+}
+
+bool RadioHook::GetCurrentSong(std::string& path)
+{
+	if (!g_ready) return false;
+	const char* base = static_cast<char*>(g_radio);
+	if (*reinterpret_cast<const uint8_t*>(base + kSongPlaying) == 0) return false;
+	const char* begin = *reinterpret_cast<const char* const*>(base + kSongBegin);
+	const char* end = *reinterpret_cast<const char* const*>(base + kSongEnd);
+	if (!begin || end <= begin || end - begin > 1024) return false;
+	path.assign(begin, end);
+	return true;
+}
+
+std::string RadioHook::GetRadioDirectory()
+{
+	if (!g_ready) return std::string();
+	const char* begin = *reinterpret_cast<const char**>(static_cast<char*>(g_radio) + kRadioDirBegin);
+	const char* end = *reinterpret_cast<const char**>(static_cast<char*>(g_radio) + kRadioDirEnd);
+	if (!begin || end < begin || end - begin > MAX_PATH) return std::string();
+	return std::string(begin, end);
+}
+
+bool RadioHook::ReloadStations()
+{
+	if (!g_ready) return false;
+	void* service = static_cast<char*>(g_radio) - kRadioIfaceOffset;
+	uintptr_t* serviceVt = *reinterpret_cast<uintptr_t**>(service);
+	if (serviceVt[kServiceSlotLoadStations] != kLoadStationsAddr) return false;
+	return reinterpret_cast<LoadStationsFn>(kLoadStationsAddr)(service, nullptr);
+}
+
+int RadioHook::LoadStationsFrom(const std::string& rawDir)
+{
+	if (!g_ready || rawDir.empty()) return 0;
+	if (*reinterpret_cast<uintptr_t*>(kStationsSubdirPtr) != kStationsSubdirStr ||
+		*reinterpret_cast<uintptr_t*>(kMusicSubdirPtr) != kMusicSubdirStr) {
+		Logger::Write("Custom stations disabled: unexpected station loader data");
+		return 0;
+	}
+
+	std::string dir = rawDir;
+	if (dir.back() != '\\' && dir.back() != '/') dir += '\\';
+
+	// The game's own stations, normally loaded already by the radio's Init.
+	if (GetStationCount() == 0) ReloadStations();
+	std::vector<void*> gameStations;
+	for (uint32_t i = 0; i < GetStationCount(); ++i) {
+		void* station = Slot<GetStationByIndexFn>(kSlotGetStationByIndex)(g_radio, nullptr, i);
+		if (station) {
+			StationAddRef(station); // survives the loader's RemoveAllStations(true)
+			gameStations.push_back(station);
+		}
+	}
+	void* current = nullptr;
+	uint32_t currentIndex;
+	if (GetCurrentStation(currentIndex) && currentIndex < gameStations.size()) current = gameStations[currentIndex];
+
+	// Run the loader on <dir> with the two path parts emptied.
+	const std::string gameDir = GetRadioDirectory();
+	static const char kEmpty[] = "";
+	auto setDir = Slot<SetRadioDirectoryFn>(kSlotSetRadioDirectory);
+	setDir(g_radio, nullptr, cRZBaseString(dir.c_str()));
+	*reinterpret_cast<const char**>(kStationsSubdirPtr) = kEmpty;
+	*reinterpret_cast<const char**>(kMusicSubdirPtr) = kEmpty;
+	ReloadStations();
+	*reinterpret_cast<uintptr_t*>(kStationsSubdirPtr) = kStationsSubdirStr;
+	*reinterpret_cast<uintptr_t*>(kMusicSubdirPtr) = kMusicSubdirStr;
+	setDir(g_radio, nullptr, cRZBaseString(gameDir.c_str()));
+
+	std::vector<void*> customStations;
+	for (uint32_t i = 0; i < GetStationCount(); ++i) {
+		void* station = Slot<GetStationByIndexFn>(kSlotGetStationByIndex)(g_radio, nullptr, i);
+		if (station) {
+			StationAddRef(station);
+			customStations.push_back(station);
+		}
+	}
+
+	// Game stations first, then the custom ones. AddStation takes over our references.
+	Slot<RemoveAllStationsFn>(kSlotRemoveAllStations)(g_radio, nullptr, true);
+	auto add = Slot<AddStationFn>(kSlotAddStation);
+	for (void* station : gameStations) add(g_radio, nullptr, station);
+	for (void* station : customStations) add(g_radio, nullptr, station);
+
+	if (current) {
+		for (uint32_t i = 0; i < gameStations.size(); ++i) {
+			if (gameStations[i] == current) SwitchToStation(i);
+		}
+	}
+	return static_cast<int>(customStations.size());
+}

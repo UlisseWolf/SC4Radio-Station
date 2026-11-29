@@ -1,0 +1,4 @@
+#pragma once
+
+// Release tags (vMAJOR.MINOR.PATCH) must match this value: see .github/workflows/release.yml.
+constexpr const char* kModVersion = "0.1.0";

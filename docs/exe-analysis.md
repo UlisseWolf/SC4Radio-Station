@@ -1,0 +1,164 @@
+# SimCity 4.exe (1.1.641) – radio system
+
+Static analysis of the Steam/Deluxe 1.1.641 executable (image base `0x400000`). Addresses are virtual addresses.
+None of this has been tested in game yet.
+
+## cRZRadio (system service)
+
+- Service ID `0x1D07B39F` (`kRZRadioDefaultServiceId`), priority `0x7A116`. Constructor `0x8D35AB` (calls the
+  cRZBaseSystemService constructor `0x91DE0F`).
+- QueryInterface `0x8D2A6E`: `0x287FB697` → object, `0xE0510260` (**cIGZRadio**) → object + `0x1C`.
+- Vtables: `+0x00` system service `0xACC3C0`, `+0x04` `0xACC3A4`, `+0x1C` **cIGZRadio `0xACC310`**.
+- The game gets the radio with `GetSystemService(0x1D07B39F, 0xE0510260)` (`0x4EF73E`, `0x4F415D`).
+
+## cIGZRadio vtable (`0xACC310`)
+
+The order matches the gzcom-dll header, apart from the overload names:
+
+| Slot | Address | Method (verified) |
+|---|---|---|
+| 8 | `0x8D312A` → `0x8D2C39` | `PlayNextSong(bool)`: posts `0x6AB1A480` to the audio thread |
+| 9 | `0x8D300B` | `GetCurrentStation(uint32_t& index)` (index at `+0x2C`) |
+| 10 | `0x8D3025` | `GetCurrentStation(char* name4)` |
+| 11 | `0x8D484A` | `GetStation(const char* name4)` |
+| 12 | `0x8D3048` | `GetStation(uint32_t index)` – station vector at `+0x14..+0x18` |
+| 13 | `0x8D490B` | `SetStation(const char* name4, intptr_t* fade)` → resolves the index and calls **slot 14** through the vtable (`0x8D49D1`) |
+| 14 | `0x8D3066` | `SetStation(uint32_t index)` – returns early if it is already the current one |
+| 15 / 16 | `0x9D8564` / `0x8D2FDC` | Get/SetVolume (max `0x400`) |
+| 17 | `0x8D30C7` | `GetStationCount()` |
+| 19 | `0x8D38E5` | `AddStation` |
+| 22 | `0x8D3733` | `RemoveAllStations(bool)` |
+| 28 | `0x8D36D3` | `GetRadioDirectory(cIGZString&)` – `[begin, end)` string at `+0x38` / `+0x3C` |
+| 29 | `0x8D3673` | `SetRadioDirectory` |
+
+Station IDs are **indices** into the vector; station names are **4 bytes** (`GetStation(name)` compares exactly 4
+characters).
+
+## Station loading
+
+- Slot 16 of the system service vtable: `0x8D49F8`. It calls `RemoveAllStations(true)`, then for every folder of
+  `<radio dir>\Stations\` that contains a `*.id` file it creates a station (`new 0x100`, constructor `0x8D376E`,
+  vtable `0xACC290`) and adds it. Subfolders read: `Music\`, `DJ\`, `Jingle\`, `Commercials\` (strings at
+  `0xB16044..0xB16054`).
+- Station init `0x8D4579`: the **name** is the name of the first `*.id` file (`_splitpath`, stored at `+0x48`), the
+  description the first `*.txt` file (`+0x5C`).
+- Station slot 9 (`0x8D2E5F`) copies the first 4 bytes of the name.
+- Audio extensions: `*.mp3,*.wav,*.xa,*.m3u,*.pls` (`0xB16064`).
+
+## What changes the station
+
+- `kMessageSetRadioStation` handler `0x4EF010` (SC4 audio object, vtable `0xA94164`): `data1 == 1` → `"krgn"`
+  (`0xA9411C`, region view), `data1 == 0` → `"kmay"` (`0xA94114`, city view); default fade 4000 ms (`0xB0988C`).
+- `0x4EE270(name, fade, flag)`: `SetOnDemandState(false)` (slot 30), compares with the current station and calls
+  `SetStation(name, fade)` (slot 13).
+- The track check boxes of the audio options (`0x4F2B70..`) handle only `Radio\Stations\Region\Music\` and
+  `Radio\Stations\Mayor\Music\`.
+
+## The plugin's hook
+
+Slot 14 (`0xACC348`) is replaced through `VirtualProtect`: while a station is locked, the index is replaced. The
+plugin's own calls use the original pointer (`0x8D3066`). At startup the plugin checks the vtables and the address of
+every slot it uses; if they do not match, it installs nothing.
+
+## Audio Options dialog and volumes
+
+UI script `0x00000000 / 0x96A006B0 / 0xCA53F06E` in `SimCity_1.dat`, top window id `0xEA53F5DB`, opened by
+`0x4F5163` (creates the window from the script, sets `winproc+0x10 = [0xB43CD8]`, initialises the controls in
+`0x4F44C0`).
+
+| Control | ID |
+|---|---|
+| Music check box / slider | `0x8A550C50` / `0x8A550C51` |
+| Sound check box / slider | `0x8A550C52` / `0x8A550C53` |
+| Playlist grid, Preview, Stop | `0x8A550C56`, `0x8A550C57`, `0x8A550C58` |
+| Custom Tunes check box | `0x8A550C5A` |
+| Accept / Cancel | `0xEA5509E4` / `0xEA5509E3` |
+
+Window procedure `0x4F4280`. Command messages (`cGZMessage` type 3: `dwData1` = code, `dwData2` = control id,
+`dwData3` = value):
+
+| Code | Meaning |
+|---|---|
+| `0x287259F6` | button clicked |
+| `0x287259F7`, `0x287259F8` | check box toggled (`dwData3` = state) |
+| `0x887113A3` | slider moved (`dwData3` = value) |
+| `0xE8711255` | combo box selection changed |
+| `0x9A1552D2` | grid |
+
+Type 5 with `dwData1 == 0x1B` (Esc) cancels. The handler `0x4F35F0` writes the preferences and calls the apply
+function:
+
+- `[0xB43CD8]` is the `SC4Preferences*` (the object `cISC4App::GetPreferences` returns); the audio section is at
+  `+0x04`: `+0x00` sound on (byte), `+0x04` sound volume, `+0x08` music volume, `+0x0C` music on.
+- Sliders run from 0 to 1000; volume = min + (max − min) × slider / 1000 (`0x4F1F90`). Ranges: music
+  `[0xB21A3C]`–`[0xB09884]`, sound `[0xB21A40]`–`[0xB09888]` (max `0x400`), loaded from the audio tuning exemplar
+  (properties `0x4A7CB3BA..0x4A7CB3BD`, fade `0x4A7CB3BF`) by `0x4F22C0`.
+- `0x4F2230` (`__thiscall`, reads only `this+0x10` = preferences): sends event `0x2A5B69C0` (sound volume, 0 when
+  off) to the sound system (`0x23CECBA0`) and the message `0xAA650860` (music on, music volume).
+
+The plugin's dialog (`ui/RadioStation.ui`, `0x00000000 / 0x96A006B0 / 0x5AD10C60`) reuses these images, fonts
+and attributes, writes the same preferences and calls `0x4F2230` with a stand-in whose `+0x10` is the preferences
+pointer. It checks the first bytes of `0x4F2230` and `0x4F22C0` before using them.
+
+## Radio button
+
+- Button images are horizontal strips of 4 frames, left to right: disabled, normal, pressed, highlighted (toolbar
+  icons such as Audio Options `0x46A006B0 / 0x1441631B` are 160 × 29, four 40 × 29 frames).
+- The toolbar button template is the Audio Options button `0xA98F4F88` of UI `0x96A006B0 / 0xAA920991`.
+- Messages (from the name table at `0xB08xxx`, pairs of id and name): `kSC4MessagePostCityInit` `0x26D31EC1`,
+  `kSC4MessagePostRegionInit` `0xCBB5BB45`, `kSC4MessagePreRegionShutdown` `0x8BB5BB46`.
+- The plugin's button is UI `0x96A006B0 / 0x5AD10C70` (container `0x5AD10C70`, button `0x5AD10C71`) with image
+  `0x856DDBAC / 0x46A006B0 / 0x5AD10C72`, created as a child of `cISC4App::GetMainWindow()` and pulled to the front
+  after each region or city init.
+
+## Custom stations (`085-radio-stations`)
+
+- The loader `0x8D49F8` builds `<radio dir>` + `[0xB16048]` (`"Stations\"`) as the folder to scan; for each station
+  `+0x70` = scanned folder + subfolder + `\`, music folder `+0x84` = `+0x70` + `[0xB1604C]` (`"Music\"`), DJ `+0xA0`
+  = `+0x70` + `"DJ\"`, then Jingle and Commercials. `[0xB16048]` and `[0xB1604C]` are read only by the loader.
+- `AddStation` (slot 19, `0x8D38E5`) refuses duplicates, calls the station's `SetRadio` (slot 6) and keeps the
+  caller's reference; `RemoveAllStations(true)` (slot 22, `0x8D3733`) releases every station.
+- The plugin AddRefs the game's stations, sets the radio directory (slot 29) to `085-radio-stations`, points the two
+  globals at `""`, runs the loader, restores globals and directory, then rebuilds the list as game stations followed
+  by the custom ones (AddStation takes over the extra references) and reselects the current station.
+
+## Images from disk and GZWinBMP (station logos)
+
+- Gimex image loader: `GetClassObject(0xA2FFB5D3, 0x02FFBB60)` (CLSID / IID of cIGZGimexFactory). The game loads
+  images read from disk with slot 4, `LoadFromFile(cIGZString const& path, cIGZBuffer** out, colorType)`, colour type
+  8 (R8G8B8), e.g. at `0x42BEF9` and in the image wrapper `0x6027C0` (the global `[0xB43CD0]` holds the same factory).
+- `GZWinBMP`: script class id `0x82FE68C4`, interface `IGZWinBMP` = `0xC12CEA13` (name table at `0x953066`); object
+  `new 0xFC`, constructor `0x9BC4BA`, cIGZWinBMP sub-object at `+0xD8` with vtable `0xADF66C`.
+  - slot 3 `AsIGZWin`, slot 4 `SetImage(cIGZBuffer*)` (`0x9BC57E`: AddRef the new buffer, Release the old one, reset
+    the image area to (0, 0, window width, window height) clamped to the buffer, redraw), slot 8/9 Set/GetImageRect.
+  - No scaling: a buffer larger than the window is cropped, a smaller one leaves the rest empty.
+- The MySim photo uses this path: `GetChildAs(0xEA9457BA, 0xC12CEA13)` then slot 4 with a buffer loaded from disk
+  (`0x4385FB`).
+- The plugin fits each logo into 96 × 96 on the frame colour (237, 243, 240) with WIC, writes
+  `%TEMP%\SC4RadioStation\logo_<id>.png`, loads it with Gimex slot 4 (type 8) and calls slot 4 of the dialog's
+  GZWinBMP `0x5AD10C6C`, after checking that the slot holds `0x9BC57E`.
+
+## Languages and LTEXT
+
+- Language IDs (names at `0x9247A0`): 1 English, 2 UK English, 3 French, 4 German, 5 Italian, 6 Spanish, 7 Dutch,
+  8 Danish, 9 Swedish, 10 Norwegian, 11 Finnish, 12 Hebrew, 13 Russian, 14 Portuguese, 15 Japanese, 16 Polish,
+  17 Simplified Chinese, 18 Traditional Chinese, 19 Thai, 20 Korean.
+- The game's localized string loader (`0x603580` → `0x603300`) looks up LTEXT `0x2026960B` in group + language ID
+  (`cIGZLanguageManager::GetCurrentLanguage`, slot 7) and then in the base group.
+- UI scripts: `captionres` (keyword token `0x106`) is read by `0x94C58D` with the base group only, without the
+  language offset. The game's own texts are in `SimCityLocale.DAT` (5963 LTEXT), which every localized install
+  replaces, so `captionres` to them is already in the installed language.
+- Game texts reused by the plugin: Radio Station `{0x0A554AE0, 0x8A5EA69F}`, Volume `{0x6A231EAA, 0x8BF5791D}`,
+  Music `{0x6A231EAA, 0x4A602453}`, Sound `{0x0A554AF5, 0x6A6CD407}`, Accept `{0x0A554AE8, 0xEA6CD8E7}`,
+  Cancel `{0x6A231EAA, 0x6A56B0BB}`.
+
+## Current song
+
+- `0x8D3132` plays a file through the sound object at `object+0x6C` and then calls `SetCurrentSong(path)` (slot 33,
+  `0x8D50AA`), which assigns the cRZString at `iface+0x58`.
+- `GetCurrentSong` (slot 32, `0x8D5092`) copies it only while the byte at `iface+0x6C` is set, with the non-virtual
+  cRZString assignment `0x424380`, which writes the caller's string as a cRZString (`+4` begin, `+8` end): it must
+  not be called with a string of another class. The plugin reads `[iface+0x5C, iface+0x60)` directly instead.
+- Calls that are safe with the plugin's own `cIGZString`: `SetRadioDirectory` (copies with `Strlen` / `Data`,
+  `0x90E20A`), Gimex `LoadFromFile` (`0x40AE00` copies with the same virtuals), `cISC4App::GetUserPluginDirectory`
+  (slot 59, `0x449EA0`, writes with `FromChar`).
