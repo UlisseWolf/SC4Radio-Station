@@ -3,7 +3,9 @@
 All notable changes to SC4Radio-Station are listed here, newest first. Versions follow
 [Semantic Versioning](https://semver.org).
 
-## 1.1.0 (in testing)
+## 1.1.0
+
+Tested in game: station packs with music, DJ and commercials, instant station change, no pause between songs.
 
 - Station packs: a station folder can hold its songs and logo in one `.sc4radio` file (DBPF) instead of loose MP3
   files, including DJ announcements, jingles and commercials. The songs play straight from the pack through the
@@ -15,8 +17,7 @@ All notable changes to SC4Radio-Station are listed here, newest first. Versions 
 - Changing station (dialog, cheats, Automatic) starts the new station's next song at once, instead of waiting for
   the station's own schedule, which could leave minutes of silence.
 - Song names are compared by their file name only, also for playlist entries with a full path.
-- Detailed log lines for station packs (playlist read by the game, existence checks, MP3 reader) to confirm the
-  new feature in game.
+- Log lines for station packs (playlist read by the game, existence checks, MP3 reader).
 
 ## 1.0.0
 

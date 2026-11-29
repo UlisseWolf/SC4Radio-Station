@@ -15,7 +15,8 @@ folder of MP3 files.
 The idea comes from [ExtendedRadio](https://github.com/AlphaGaming7780/ExtendedRadio) for Cities: Skylines II. The
 plugin is built on the [gzcom-dll](https://github.com/SC4SDK/gzcom-dll) SDK.
 
-> **Status:** version 1.0.0, tested in game with SimCity 4 Deluxe 1.1.641 (Steam). Bug reports are welcome.
+> **Status:** version 1.1.0, tested in game with SimCity 4 Deluxe 1.1.641 (Steam), station packs included. Bug
+> reports are welcome.
 >
 > **New to custom stations?** Read the manual [Creating a Radio Station](docs/Creating-a-Radio-Station.pdf) (PDF).
 
@@ -50,11 +51,18 @@ plugin is built on the [gzcom-dll](https://github.com/SC4SDK/gzcom-dll) SDK.
 - **In-game dialog.** A *Radio Station* window in the game's own style: pick a station, previous / next station, skip song,
   and the music and sound effect volumes, with Accept and Cancel.
 - **Quick controls.** Pick, cycle and skip straight from the cheat box (Ctrl+X).
+- **Station packs.** A whole station in **one `.sc4radio` file**: music, DJ announcements, jingles, commercials and
+  logo. The songs play straight from the pack, nothing is extracted; `make_station_dat.py` creates it.
+- **DJ, jingles and commercials.** Like the game's stations, a station can have `DJ`, `Jingle` and `Commercials`
+  clips between songs, and you choose how often they play (`DJChance`, `JingleChance`, `CommercialChance`).
 - **Songs in order.** Each station plays its songs in album order, from the first: by the ID3 track number, else by
   the number at the start of the file name, else alphabetically, instead of the game's random order (`SongOrder`).
+- **No silence.** Changing station starts its next song at once, and the next song follows without the game's
+  4-second pause (`SongGap`).
 - **Remembers your choice.** The station is saved in `SC4RadioStation.ini` and locked again at the next start.
-- **Safe.** It patches one entry of the radio's function table, checks the game build first and stays off (with a
-  line in the log) on any version other than 1.1.641. No file of the game folder is modified.
+- **Safe.** It checks every address it changes before changing it, and stays off (with a line in the log) on any
+  version other than 1.1.641. Nothing is changed on disk in the game folder; all changes are made in memory while
+  the game runs.
 
 ## Requirements
 
@@ -71,10 +79,14 @@ plugin is built on the [gzcom-dll](https://github.com/SC4SDK/gzcom-dll) SDK.
    button.
 3. Start the game. `SC4RadioStation.log` appears next to the DLL and lists the stations it found:
    ```
-   SC4Radio-Station 1.0.0
+   SC4Radio-Station 1.1.0
+   Station packs (.sc4radio): enabled
    Radio directory: C:\...\SimCity 4 Deluxe Edition\Radio\
    Station 1: 'Mayor' (id kmay)
    Station 2: 'Region' (id krgn)
+   Song order: track
+   Song gap: 0 ms
+   Clip chances: DJ 50%, jingles 10%, commercials 10%
    ```
 
 ## Usage
@@ -153,7 +165,7 @@ making a logo, testing the station, sharing it and solving common problems. It i
 
 ## Station packs (.sc4radio)
 
-> **New in 1.1.0, being tested.** Only MP3 songs.
+> **New in 1.1.0.** Songs and clips must be MP3 files.
 
 A station can keep all its songs, and its logo, in **one file** instead of loose MP3 files. The folder structure does
 not change: the pack goes in the station folder, and the folder name is still the station name.
@@ -256,6 +268,12 @@ The game keeps each station's songs in a list that it shuffles with `rand()` eve
 station to the sorted mode and replaces the station's sort function with its own, which reads the ID3 track numbers
 (only the frame headers and the number frames, cached by file modification time) and relinks the list.
 
+When the station changes, the game's `SetStation` stops the song and activates the new station, which would start
+its next song only on its own schedule; the plugin then posts the same play-next message as Skip Song. After a song
+ends, the station waits until a stopwatch passes 4000 ms before it picks the next one; the plugin writes `SongGap`
+into that comparison, and `DJChance`, `JingleChance`, `CommercialChance` into the `rand() % 100` thresholds that
+decide whether a DJ announcement, a jingle or a commercial plays when its turn comes.
+
 The song line reads the file the radio is playing from the radio itself and the title and artist from the file's
 ID3v2 or ID3v1 tags, refreshed by a one-second Windows timer while the dialog is open.
 
@@ -323,13 +341,13 @@ To release, merge `staging` into `master`, then tag the merge commit and push th
 
 ```sh
 git checkout master && git merge staging && git push origin master
-git tag v1.0.0 && git push origin v1.0.0
+git tag v1.1.0 && git push origin v1.1.0
 ```
 
 Anyone can check a download:
 
 ```sh
-gh attestation verify SC4RadioStation-v1.0.0-win32.zip --repo UlisseWolf/SC4Radio-Station \
+gh attestation verify SC4RadioStation-v1.1.0-win32.zip --repo UlisseWolf/SC4Radio-Station \
   --deny-self-hosted-runners --signer-repo memo33/sc4-dll-actions \
   --signer-digest c7aa3d2d748a9bd52a573a79f1f6ba78dde6f25f
 ```
@@ -358,7 +376,10 @@ Dependabot proposes updates of the actions to `master` once a month.
 | `Radio` shows a plain list instead of the dialog, or no radio button | `SC4RadioStation.dat` is missing from the top level of `Plugins`. |
 | The radio button covers something | Move it with `IconX` / `IconY`, or hide it with `ShowIcon=false`. |
 | The volume controls are greyed out | The log says why (`Volume controls disabled`); the station controls still work. |
-| No music at all | Music must be on in the game's audio options, and the station's `Music` folder must contain supported files. |
+| No music at all | Music must be on in the game's audio options (or in the dialog), and the station folder must contain MP3 files or a `.sc4radio` pack. |
+| A `.sc4radio` station is silent | The log shows `Station '…': … .sc4radio, N songs, …` at startup and `MP3 bridge: opening …` for each song; `MP3 bridge: unexpected …` means the game build is not the expected one. Songs must be stored uncompressed (the script does it). |
+| Songs play twice in a pack station | Remove the loose MP3 files once the pack is made. |
+| DJ clips or commercials never play | They play only when their turn comes and their chance wins: raise `DJChance` / `CommercialChance` (100 = every time). |
 
 ## Contributing
 
