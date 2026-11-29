@@ -221,15 +221,16 @@ pointer. It checks the first bytes of `0x4F2230` and `0x4F22C0` before using the
 - Plugin: in reader slot 7, for a virtual path, the embedded cRZFile gets a copy of `0xABFED0` whose Open, IsOpen,
   Close, Position, Length, Seek*, Read, ReadWithCount and Exists serve the song from memory (state per object,
   under a lock); slot 2 restores the original vtable before the reader is deleted.
-- Station Refresh (slot 16, `0x8D3960`) scans the music folder (+0x84), `DJ\` (+0xA0), `Jingle\` (+0xBC) and
-  `Commercials\` (+0xD8) into the lists +0x98 / +0xB4 / +0xD0 / +0xEC, then calls slot 25 (`0x8D5827`) on each
+- Station Refresh (slot 16, `0x8D3960`) scans the music folder (+0x84), `DJ\` (+0xA0), `Commercials\` (+0xBC)
+  and `Jingle\` (+0xD8) into the lists +0x98 / +0xB4 / +0xD0 / +0xEC, then calls slot 25 (`0x8D5827`) on each
   (folder, list) pair, so a playlist works in every one of them. The station tick (`0x8D2CFD`) picks the next
-  segment from its format: music, DJ (played with 50 % chance at its turn), then types 2 and 3 (10 % each). The
+  segment from its format: music, DJ (type 1, 50 % at its turn), commercials (type 2, 10 %), jingles (type 3, 10 %). The
   plugin writes the DJ, jingle and commercial playlists of a pack in hidden `DJ\`, `Jingle\` and `Commercials\`
   subfolders.
 - The chances are `cmp edx, imm8` after `rand() % 100` in the tick: music again `0x8D2D74` (75), DJ `0x8D2DCB`
-  (50), jingle `0x8D2DF2` (10), commercial `0x8D2E15` (10). Segment types in PlayNext `0x8D4127`: 1 = DJ (list
-  +0xB4), 2 = jingle (+0xD0), 3 = commercials (+0xEC). The plugin writes `DJChance`, `JingleChance` and
+  (50), commercial `0x8D2DF2` (10), jingle `0x8D2E15` (10). Segment types in PlayNext `0x8D4127`: 1 = DJ (list
+  +0xB4, folder +0xA0), 2 = commercials (+0xD0, folder +0xBC `[0xB16044]`), 3 = jingles (+0xEC, folder +0xD8
+  `[0xB16054]`). The plugin writes `DJChance`, `JingleChance` and
   `CommercialChance` into the last three immediates.
 - Pause between songs: when the stream stops, the tick sets +0x24 and starts a stopwatch (+0x28, `0x88FF0A` /
   `0x8905C4`); the next segment is chosen only when the elapsed time (`0x890198`) reaches 4000 ms
@@ -240,7 +241,7 @@ pointer. It checks the first bytes of `0x4F2230` and `0x4F22C0` before using the
 - Clip folders: the loader (`0x8D49F8`) builds the DJ folder (+0xA0) as `<station>\` + `[0xB16050]` ("DJ\") and
   then appends a language folder: service slot 18 (`0x8D3D33`, language name from `radio+0x64` slot 15, plus "\")
   for index 0 is used when there is only one language or when that folder has audio (service slot 17 `0x8D3D5D`,
-  pattern `[0xB16064]`); otherwise index 1 if cIGZRadio option 3 allows it, else nothing. Jingles (+0xBC) and
-  commercials (+0xD8) are built the same way. The plugin therefore reads the three folders from the loaded station
+  pattern `[0xB16064]`); otherwise index 1 if cIGZRadio option 3 allows it, else nothing. Commercials (+0xBC) and
+  jingles (+0xD8) are built the same way. The plugin therefore reads the three folders from the loaded station
   (`RadioHook::GetClipFolders`) and writes the pack's clip playlists there; a playlist in the plain `DJ\` folder is
   not read (first test: 0 DJ, 0 commercials).

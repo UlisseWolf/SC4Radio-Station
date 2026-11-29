@@ -293,12 +293,12 @@ namespace
 	}
 
 	// Diagnostics: the size of the four lists of a station, once per station
-	// and whenever they change (station +0x98 music, +0xB4 DJ, +0xD0 jingles, +0xEC commercials).
+	// and whenever they change (station +0x98 music, +0xB4 DJ, +0xD0 commercials, +0xEC jingles).
 	void LogStationLists(void* station, const void* list)
 	{
 		const char* base = static_cast<const char*>(station);
 		if (list != base + 0x98) return; // Reorder sorts the music list once per activation
-		const size_t counts[4] = { CountList(base + 0x98), CountList(base + 0xB4), CountList(base + 0xD0), CountList(base + 0xEC) };
+		const size_t counts[4] = { CountList(base + 0x98), CountList(base + 0xB4), CountList(base + 0xEC), CountList(base + 0xD0) };
 		static std::map<void*, std::vector<size_t>> logged;
 		std::vector<size_t> now(counts, counts + 4);
 		if (logged[station] == now) return;
@@ -607,8 +607,8 @@ bool RadioHook::SetClipChances(int music, int dj, int jingle, int commercial)
 	const Site sites[] = {
 		{ 0x008D2D74, 0x4B, music, "music" },
 		{ 0x008D2DCB, 0x32, dj, "DJ" },
-		{ 0x008D2DF2, 0x0A, jingle, "jingles" },
-		{ 0x008D2E15, 0x0A, commercial, "commercials" },
+		{ 0x008D2E15, 0x0A, jingle, "jingles" },         // segment type 3: list +0xEC, folder +0xD8 (Jingle\)
+		{ 0x008D2DF2, 0x0A, commercial, "commercials" }, // segment type 2: list +0xD0, folder +0xBC (Commercials\)
 	};
 	for (const Site& s : sites) {
 		const uint8_t* p = reinterpret_cast<const uint8_t*>(s.addr);
@@ -659,7 +659,7 @@ bool RadioHook::GetClipFolders(uint32_t index, std::string folders[3])
 	if (!g_ready || index >= GetStationCount()) return false;
 	char* station = static_cast<char*>(Slot<GetStationByIndexFn>(kSlotGetStationByIndex)(g_radio, nullptr, index));
 	if (!station || *reinterpret_cast<uintptr_t*>(station) != kStationVTable) return false;
-	const size_t offsets[3] = { 0xA0, 0xBC, 0xD8 }; // cRZString: +4 begin, +8 end
+	const size_t offsets[3] = { 0xA0, 0xD8, 0xBC }; // DJ, Jingle, Commercials (cRZString: +4 begin, +8 end)
 	for (int i = 0; i < 3; ++i) {
 		const char* begin = *reinterpret_cast<const char* const*>(station + offsets[i] + 4);
 		const char* end = *reinterpret_cast<const char* const*>(station + offsets[i] + 8);
