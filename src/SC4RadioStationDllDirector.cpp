@@ -144,11 +144,14 @@ public:
 		if (radioDir.empty()) radioDir = ExeDirectory() + "Radio\\";
 		Logger::Write("Radio directory: %s", radioDir.c_str());
 
-		const std::string customDir = UserPluginDirectory() + StationCatalog::kCustomFolderName + "\\";
-		const int customCount = StationCatalog::Scan(radioDir, customDir);
+		const std::string pluginsDir = UserPluginDirectory();
+		const int customCount = StationCatalog::Scan(radioDir, pluginsDir);
 		if (customCount > 0) {
 			const int loaded = RadioHook::LoadStationsFrom(StationCatalog::LoaderDirs());
-			Logger::Write("Custom stations in %s and sc4pac packages: %d found, %d loaded", customDir.c_str(), customCount, loaded);
+			Logger::Write("Custom stations (.sc4radio packs in %s): %d found, %d loaded", pluginsDir.c_str(), customCount, loaded);
+		}
+		else {
+			Logger::Write("No custom stations: put a .sc4radio pack in a folder of %s", pluginsDir.c_str());
 		}
 
 		StationCatalog::PrepareClipPlaylists();

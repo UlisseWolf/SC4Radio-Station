@@ -6,10 +6,11 @@ Reads the MP3 files directly in the station folder (the music), the MP3 files
 in its DJ, Jingle and Commercials subfolders (like the game's stations) and its
 logo (logo.png, or the first .png/.jpg/.jpeg/.bmp/.gif), and writes
 
-    <out>/085-radio-stations/Jazz FM/Jazz FM.sc4radio
+    <out>/Jazz FM/Jazz FM.sc4radio
 
-ready to zip and share: whoever downloads it extracts it into their Plugins
-folder. The folder name is the station name.
+Copy that folder into a folder of Plugins (e.g. Plugins/075-my-plugins/), zip it
+to share the station, or ship the .sc4radio file with sc4pac. The folder name is
+the station name, stored in the pack.
 
 The file is a DBPF 1.0 archive (index 7.0, nothing compressed), see
 src/StationPack.h:
@@ -126,14 +127,14 @@ def main():
     if logo:
         entries.append((TYPE_LOGO, GROUP, 0, logo.read_bytes()))
 
-    out_dir = args.out / "085-radio-stations" / station
+    out_dir = args.out / station
     out_dir.mkdir(parents=True, exist_ok=True)
     out = out_dir / f"{station}.sc4radio"
     write_dbpf(out, entries)
     size = out.stat().st_size
     parts = ", ".join(f"{n} {label}" for label, n in counts.items())
     print(f"{out}: {parts}{', logo ' + logo.name if logo else ''}, {size / 1048576:.1f} MB")
-    print(f"Share the folder {args.out / '085-radio-stations'}: it goes into Documents\\SimCity 4\\Plugins.")
+    print(f"Copy the folder {out_dir} into a folder of Documents\\SimCity 4\\Plugins (e.g. 075-my-plugins).")
 
 
 if __name__ == "__main__":

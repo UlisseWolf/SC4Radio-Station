@@ -1,7 +1,7 @@
 // SC4Radio-Station - stations packed in one file.
 //
-// A station folder in Plugins\085-radio-stations can hold its songs in a
-// .sc4radio file (or a .dat file with songs) instead of loose MP3 files. The
+// A custom station is a folder below Plugins with a .sc4radio file (more
+// .sc4radio files, or .dat files with songs, in the same folder add to it). The
 // file is a DBPF archive:
 //
 //   type kTypeSong,       group kGroup, instance 1..n : the music, MP3 files stored uncompressed

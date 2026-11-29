@@ -1,6 +1,7 @@
 // SC4Radio-Station - maps the game's 4-character station names to folders:
-// the game's own stations in <SC4>\Radio\Stations\ and the custom stations
-// in <Plugins>\085-radio-stations\.
+// the game's own stations in <SC4>\Radio\Stations\ and the custom stations,
+// every folder below Plugins with a .sc4radio pack (installed by hand or by
+// sc4pac).
 #pragma once
 #include "RadioHook.h"
 #include <string>
@@ -19,22 +20,18 @@ struct StationInfo
 
 namespace StationCatalog
 {
-	// Folder of the custom stations, inside the user's Plugins folder.
-	constexpr const char* kCustomFolderName = "085-radio-stations";
 
 	// Reads the folder names of the game's stations (<gameRadioDir>\Stations\*)
-	// and prepares the custom stations: every subfolder of customDir with audio
-	// files or a station pack (.sc4radio, see StationPack) in it gets a hidden
-	// 4-character .id file (created, or renamed when
-	// it clashes with another station). Returns the number of custom stations.
-	// Also finds the station packs installed by sc4pac
-	// (<Plugins>\<NNN-folder>\<package>.sc4pac\*.sc4radio): the package folder
-	// gets the .id file and the playlists. Returns the number of custom stations.
-	int Scan(const std::string& gameRadioDir, const std::string& customDir);
+	// and finds the custom stations: every folder below pluginsDir (up to four
+	// levels) with a .sc4radio pack (see StationPack), such as
+	// Plugins\075-my-plugins\Jazz FM\ or Plugins\150-mods\<package>.sc4pac\.
+	// Each gets a hidden 4-character .id file and the hidden playlists. The
+	// station is named after the name stored in the pack, else the .sc4radio
+	// file. Returns the number of custom stations.
+	int Scan(const std::string& gameRadioDir, const std::string& pluginsDir);
 
 	// Folders the game's loader must read the custom stations from (see
-	// RadioHook::LoadStationsFrom): 085-radio-stations and the NNN folders
-	// that hold sc4pac station packages.
+	// RadioHook::LoadStationsFrom): the parent folders of the station folders.
 	const std::vector<std::string>& LoaderDirs();
 
 	// Stations currently loaded by the game, in radio order.

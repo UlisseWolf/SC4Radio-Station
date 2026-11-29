@@ -5,14 +5,21 @@ All notable changes to SC4Radio-Station are listed here, newest first. Versions 
 
 ## 1.3.0
 
-- Stations installed by **sc4pac**: the plugin finds `.sc4radio` packs in the `.sc4pac` package folders of every
-  Plugins subfolder (`Plugins\<NNN-folder>\<package>.sc4pac\`) and loads them as stations, with their DJ
-  announcements, jingles, commercials and logo. The hidden `.id` file and playlists go into the package folder and are
-  written again after an update. A station installed by hand in `085-radio-stations` wins over one with the same name.
+- **A custom station is a `.sc4radio` pack in any folder below Plugins**, installed by hand (for example
+  `Plugins\075-my-plugins\Jazz FM\Jazz FM.sc4radio`) or by **sc4pac** (`Plugins\150-mods\<package>.sc4pac\`).
+  The `085-radio-stations` folder and stations of loose MP3 files are gone: make a pack of an old station with
+  `make_station_dat.py`; the log names the old folders that are no longer loaded, and the plugin removes its old
+  hidden files from them.
+- The plugin runs the game's station loader once for each folder that holds station folders, and keeps the stations of
+  every run. The hidden `.id` file and playlists go next to each pack (sc4pac replaces the package folder on update;
+  they are written again at the next start).
 - Packs store the **station name** (new entry `0x5AD10CA7`, written by `make_station_dat.py` and SC4 Modding Suite),
-  used for sc4pac stations; without it, the `.sc4radio` file name.
+  so a station keeps its name and 4-character id wherever it is installed; without it, the `.sc4radio` file name.
+  Of two packs with the same name, the first one found wins.
 - **Each station has its own commercials**: every custom station reads `<station>\Commercials\<language>\` instead
   of the folder the game shares between all custom stations; the old shared playlist is removed.
+- `make_station_dat.py` writes `dist\<Station>\<Station>.sc4radio`.
+- Manual rewritten for packs: quick start, where stations live, making the pack, sharing by hand and with sc4pac.
 
 ## 1.2.0
 
