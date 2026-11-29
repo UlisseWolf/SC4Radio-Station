@@ -3,9 +3,10 @@
 All notable changes to SC4Radio-Station are listed here, newest first. Versions follow
 [Semantic Versioning](https://semver.org).
 
-## 0.1.0
+## 1.0.0
 
-First version. Not yet tested in game.
+First stable version, tested in game with SimCity 4 Deluxe 1.1.641 (Steam). The release candidates
+0.1.0-rc.1 to rc.4 led to it: build check fixed, dialog controls and button edges fixed, songs in album order.
 
 - Lock a radio station: the game's automatic switching between the Region and Mayor stations is redirected to the
   station you picked, so only its music plays.
@@ -30,3 +31,5 @@ First version. Not yet tested in game.
   DLL.
 - Checks the game build at startup and stays off on any version other than 1.1.641.
 - License: GNU Lesser General Public License, version 2.1.
+- Manual *Creating a Radio Station* (`docs/Creating-a-Radio-Station.pdf`, in the release zip): a detailed guide to
+  building, testing and sharing a custom station.
