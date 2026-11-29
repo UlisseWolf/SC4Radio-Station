@@ -78,7 +78,7 @@ class Doc(BaseDocTemplate):
         c.setFont("Sans", 9)
         c.setFillColor(BLUE)
         c.drawString(22 * mm, 16 * mm, "github.com/UlisseWolf/SC4Radio-Station")
-        c.drawRightString(w - 22 * mm, 16 * mm, "Manual for plugin version 1.0.0")
+        c.drawRightString(w - 22 * mm, 16 * mm, "Manual for plugin version 1.1.0")
         c.restoreState()
 
     def page(self, c, d):
@@ -171,9 +171,10 @@ def build(out, screenshot):
     s += bullets(["<b>Chapter 2</b> builds a working station in five minutes.",
                   "<b>Chapters 3 to 8</b> explain each part in depth: the folder, the audio files, the name, the "
                   "song order, the song titles and the logo.",
-                  "<b>Chapters 9 to 12</b> cover the optional DJ, jingle and commercial folders, testing, sharing "
+                  "<b>Chapters 9 to 13</b> cover the optional DJ, jingle and commercial folders, testing, sharing, "
+                  "station packs (one file for a whole station) "
                   "and troubleshooting.",
-                  "<b>Chapter 13</b> is a one-page checklist."])
+                  "<b>Chapter 14</b> is a one-page checklist."])
 
     # 2
     s += [CondPageBreak(70 * mm), P("2. Quick start", h1),
@@ -434,7 +435,36 @@ def build(out, screenshot):
             "configured.")]
 
     # 12
-    s += [P("12. Troubleshooting", h1),
+    s += [CondPageBreak(70 * mm), P("12. Station packs: one file for a whole station", h1),
+          P("Instead of loose MP3 files, a station can keep all its songs, and its logo, in <b>one file</b> with the "
+            "extension " + C(".sc4radio") + ". The folder structure does not change: the pack goes in the station "
+            "folder, and the folder name is still the station name."),
+          codeblock("Documents\\SimCity 4\\Plugins\\085-radio-stations\\\n"
+                    "└── Jazz FM\\\n"
+                    "    └── Jazz FM.sc4radio"),
+          box("Station packs are new in version 1.1.0 and hold MP3 songs only.", "note"),
+          P("Creating a pack", h2)]
+    s += steps(["Prepare the station folder as usual (chapters 3 to 8): the MP3 files with their tags, and a logo.",
+                "Install Python 3, then run the script " + C("make_station_dat.py") + ", included in the plugin's download:",
+                ])
+    s += [codeblock('python make_station_dat.py "C:\\Music\\Jazz FM"'),
+          P("The script reads the MP3 files directly in the folder and the logo (" + C("logo.png") + ", or the first "
+            "image), and writes " + C("dist\\085-radio-stations\\Jazz FM\\Jazz FM.sc4radio") + ". Zip the "
+            + C("085-radio-stations") + " folder to share the station, as in chapter 11."),
+          P("How it works", h2)]
+    s += bullets(["Nothing is extracted or copied: the songs play straight from the pack.",
+                  "At startup the plugin writes a hidden playlist, " + C("_sc4radio-station.m3u") + ", in the station "
+                  "folder, next to the hidden " + C(".id") + " file, and updates it when the pack changes. Do not "
+                  "edit it, and do not include it in a shared station.",
+                  "Song order, titles and artists come from the ID3 tags inside the MP3 files, exactly as in chapters "
+                  "6 and 7.",
+                  "Put the loose MP3 files away once the pack is made: songs found both loose and in the pack would "
+                  "play twice.",
+                  "A " + C(".dat") + " file with songs in a station folder works too; " + C(".sc4radio") + " makes it "
+                  "clear what the file is."])
+
+    # 13
+    s += [P("13. Troubleshooting", h1),
           table([["Problem", "Cause and solution"],
                  ["The station is not in the list.",
                   "Check that it is in " + C("Plugins\\085-radio-stations\\<Station>\\") + " with the audio files "
@@ -465,7 +495,7 @@ def build(out, screenshot):
                   "Use characters from your Windows language only, or plain letters."]], [52, 114])]
 
     # 13
-    s += [PageBreak(), P("13. Checklist", h1),
+    s += [PageBreak(), P("14. Checklist", h1),
           P("Use this list before playing or sharing a new station.")]
     check = [["", "Item"],
              ["☐", "The station is a folder in " + C("Documents\\SimCity 4\\Plugins\\085-radio-stations\\") + "."],

@@ -197,3 +197,27 @@ pointer. It checks the first bytes of `0x4F2230` and `0x4F22C0` before using the
   the file name, numbered songs first; ties and alphabetical mode by file name, case-insensitive, digits by value)
   with the last one moved to the front, so playback starts with the first; then it calls SetOrderMode(1) and
   Reorder(1) on every station.
+
+## Station packs: playing MP3 from a pack file
+
+- Play path: station PlayNext `0x8D4127` copies the song name; if `0x919E96(name)` (file exists, via
+  GetFileAttributes `[0xB628F4]`) is false it prepends the station folder. Radio slot 7 `0x8D3DC6` checks existence
+  again, `0x8D3BF8` posts message `0xEAB186DF` with the path, handler `0x8D321C` → `0x8D3132` → sound stream object
+  `radio+0x6C`, slot 36 (+0x90) play file (path, 1). `radio+0x6C` is created in radio Init (service slot 8,
+  `0x8D4687`): sound service `GetSystemService(0x1AF85BFB, 0x3AF85BB7)` (interface at +0x1C, vtable `0xAD7300`),
+  slot 9 returns the stream class ID, GZCOM CreateInstance with IID `0x206077D2`.
+- Playlists: station slot 25 `0x8D5827(dir, list)` replaces each `*.m3u` / `*.pls` entry (pattern `0xACC1A0`) of
+  the song list by the entries of the playlist (`0x8D6B22` reads it: `#EXTM3U`, `[playlist]` or plain lines) and
+  inserts them as they are (`0x4580E0`). Existence is checked only for the playlist file itself (`0x8D58EF`).
+- Calls to `0x919E96` in the radio code: `0x8D3DD0`, `0x8D3EA9`, `0x8D3F04`, `0x8D3F68`, `0x8D409A`, `0x8D41B2`,
+  `0x8D58EF` (all `push path; call; pop`). The plugin redirects these seven calls only.
+- MPEG decoder (`CMpegBase`, Open `0xA66BEF`, feed `0x94A079`, decode `0x94A0E4`) works on memory buffers. The MP3
+  reader (vtable `0xAD4ED8`, size 0x1104, constructor `0x94A4D8`) has the path in a cRZString at +0x10D4 and an
+  embedded cRZFile at +0x20 (vtable `0xABFED0`, 33 slots with the scalar deleting destructor `0x81D150`). Slot 3
+  `0x94AEAE` sets the path and calls slot 7 `0x94AC88` (Open: checks the `.mp3` extension, then `SetPath` slot 28
+  and `Open(1, 2, 1)` slot 3 on the cRZFile; reads with slot 14 and `Length` slot 7). Slot 2 `0x94A5C0` is Release
+  (count at +4, deletes through slot 21). Slot 5 `0x94A977` opens from a resource key but only reads a path from it:
+  the game cannot stream MP3 bytes from a DBPF record by itself.
+- Plugin: in reader slot 7, for a virtual path, the embedded cRZFile gets a copy of `0xABFED0` whose Open, IsOpen,
+  Close, Position, Length, Seek*, Read, ReadWithCount and Exists serve the song from memory (state per object,
+  under a lock); slot 2 restores the original vtable before the reader is deleted.

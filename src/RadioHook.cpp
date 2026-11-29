@@ -3,6 +3,8 @@
 #include "RadioHook.h"
 #include "Logger.h"
 #include "SongInfo.h"
+#include "StationPack.h"
+#include <set>
 #include "cIGZFrameWork.h"
 #include "cRZBaseString.h"
 #include <windows.h>
@@ -156,10 +158,18 @@ namespace
 	};
 
 	// Case-insensitive comparison; runs of digits compare by value ("2" < "10").
+	// File name part of an entry (playlist entries can be full paths).
+	const char* NameStart(const ListNode* n)
+	{
+		const char* name = n->begin;
+		for (const char* c = n->begin; c < n->end; ++c) if (*c == '\\' || *c == '/') name = c + 1;
+		return name;
+	}
+
 	bool NaturalLess(const ListNode* a, const ListNode* b)
 	{
-		const char* p = a->begin; const char* pe = a->end;
-		const char* q = b->begin; const char* qe = b->end;
+		const char* p = NameStart(a); const char* pe = a->end;
+		const char* q = NameStart(b); const char* qe = b->end;
 		while (p < pe && q < qe) {
 			const unsigned char c = static_cast<unsigned char>(*p), d = static_cast<unsigned char>(*q);
 			if (c >= '0' && c <= '9' && d >= '0' && d <= '9') {
@@ -199,9 +209,12 @@ namespace
 
 	int CachedTrackNumber(const std::string& path)
 	{
-		WIN32_FILE_ATTRIBUTE_DATA data;
-		if (!GetFileAttributesExA(path.c_str(), GetFileExInfoStandard, &data)) return 0;
-		const ULONGLONG modified = (static_cast<ULONGLONG>(data.ftLastWriteTime.dwHighDateTime) << 32) | data.ftLastWriteTime.dwLowDateTime;
+		ULONGLONG modified = StationPack::ModifiedTime(path.c_str()); // songs inside a station pack
+		if (modified == 0) {
+			WIN32_FILE_ATTRIBUTE_DATA data;
+			if (!GetFileAttributesExA(path.c_str(), GetFileExInfoStandard, &data)) return 0;
+			modified = (static_cast<ULONGLONG>(data.ftLastWriteTime.dwHighDateTime) << 32) | data.ftLastWriteTime.dwLowDateTime;
+		}
 		auto it = g_trackCache.find(path);
 		if (it != g_trackCache.end() && it->second.modified == modified) return it->second.track;
 		const int track = SongInfo::TrackNumber(path);
@@ -232,6 +245,19 @@ namespace
 		if (!head || head->next == head) return;
 		std::vector<SortEntry> entries;
 		for (ListNode* n = head->next; n != head && entries.size() < 100000; n = n->next) entries.push_back(SortEntry{ n, 0 });
+
+		// Diagnostics for station packs: the entries the game read from the hidden playlist.
+		{
+			static std::set<std::string> logged;
+			const std::string first(entries.front().node->begin, entries.front().node->end);
+			std::string lower = first;
+			std::transform(lower.begin(), lower.end(), lower.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+			const bool virt = StationPack::IsVirtual(first.c_str());
+			if ((virt || lower.find(".sc4radio") != std::string::npos || lower.find(".dat\\") != std::string::npos) && logged.insert(first).second) {
+				Logger::Write("Pack playlist read by the game: %u entries, first '%s'%s", static_cast<unsigned>(entries.size()), first.c_str(),
+					virt ? "" : " (NOT a known pack path)");
+			}
+		}
 		if (g_songOrder == SongOrder::Track) {
 			const std::string folder = ListDirectory(dir);
 			for (SortEntry& e : entries) {

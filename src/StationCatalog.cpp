@@ -1,6 +1,7 @@
 #include "StationCatalog.h"
 #include "Logger.h"
 #include "StationLogo.h"
+#include "StationPack.h"
 #include <windows.h>
 #include <algorithm>
 #include <cctype>
@@ -142,6 +143,8 @@ int StationCatalog::Scan(const std::string& gameRadioDir, const std::string& cus
 	int count = 0;
 	for (const std::string& folder : SubFolders(custom)) {
 		const std::string stationDir = custom + folder + "\\";
+		// Songs in a .sc4radio pack: the hidden playlist makes the folder a station.
+		StationPack::PrepareStation(stationDir, folder);
 		if (!HasAudio(stationDir)) {
 			if (DirExists(stationDir + "Music") && HasAudio(stationDir + "Music\\")) {
 				Logger::Write("Station '%s': move the audio files from Music\\ up into the station folder", folder.c_str());
@@ -242,12 +245,14 @@ void StationCatalog::PrepareLogos()
 {
 	for (const StationInfo& s : List()) {
 		std::string image;
+		std::vector<uint8_t> packLogo;
 		for (const FolderEntry& e : g_folders) {
 			if (KeyMatches(e.idName, s.key)) {
 				image = StationLogo::FindImage(e.dir);
+				if (image.empty() && StationPack::HasPack(e.dir)) packLogo = StationPack::LogoBytes(e.dir);
 				break;
 			}
 		}
-		StationLogo::Prepare(s.key.Str(), image, s.DisplayName());
+		StationLogo::Prepare(s.key.Str(), image, s.DisplayName(), packLogo.empty() ? nullptr : &packLogo);
 	}
 }

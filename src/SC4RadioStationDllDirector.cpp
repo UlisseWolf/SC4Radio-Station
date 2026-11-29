@@ -6,6 +6,7 @@
 //   Radio auto         back to the game's default (Region/Mayor switching)
 //   RadioNext / RadioPrev   cycle through the stations
 //   RadioSkip          skip to the next song
+#include "Mp3Bridge.h"
 #include "AudioSettings.h"
 #include "Logger.h"
 #include "RadioController.h"
@@ -129,6 +130,9 @@ public:
 			Logger::Write("Radio not available: the mod is disabled.");
 			return true;
 		}
+
+		// Before the stations are loaded: station packs (.sc4radio) play through the game's MP3 reader.
+		if (Mp3Bridge::Install()) Logger::Write("Station packs (.sc4radio): enabled");
 
 		std::string radioDir = RadioHook::GetRadioDirectory();
 		if (radioDir.empty()) radioDir = ExeDirectory() + "Radio\\";

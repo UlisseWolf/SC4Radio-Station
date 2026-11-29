@@ -1,4 +1,5 @@
 #include "SongInfo.h"
+#include "StationPack.h"
 #include <windows.h>
 #include <cstdint>
 #include <vector>
@@ -62,12 +63,74 @@ namespace
 	uint32_t SyncSafe(const uint8_t* p) { return (p[0] << 21) | (p[1] << 14) | (p[2] << 7) | p[3]; }
 	uint32_t BigEndian(const uint8_t* p, int bytes) { uint32_t v = 0; for (int i = 0; i < bytes; ++i) v = (v << 8) | p[i]; return v; }
 
-	bool ReadId3v2(HANDLE file, std::string& title, std::string& artist)
+	// An audio file, or a song inside a station pack (StationPack): a range
+	// [base, base + size) of a file.
+	struct Source
+	{
+		HANDLE file = INVALID_HANDLE_VALUE;
+		uint32_t base = 0;
+		uint32_t size = 0;
+		uint32_t pos = 0;
+	};
+
+	bool OpenSource(const std::string& path, Source& src)
+	{
+		uint32_t offset = 0, size = 0;
+		HANDLE f = StationPack::OpenSong(path.c_str(), offset, size);
+		if (f == INVALID_HANDLE_VALUE) {
+			f = CreateFileA(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+			if (f == INVALID_HANDLE_VALUE) return false;
+			LARGE_INTEGER s{};
+			GetFileSizeEx(f, &s);
+			offset = 0;
+			size = s.QuadPart > 0xFFFFFFFFll ? 0xFFFFFFFFu : static_cast<uint32_t>(s.QuadPart);
+		}
+		src.file = f;
+		src.base = offset;
+		src.size = size;
+		src.pos = 0;
+		return true;
+	}
+
+	void CloseSource(Source& src)
+	{
+		if (src.file != INVALID_HANDLE_VALUE) CloseHandle(src.file);
+		src.file = INVALID_HANDLE_VALUE;
+	}
+
+	bool Seek(Source& src, uint32_t pos)
+	{
+		if (pos > src.size) return false;
+		src.pos = pos;
+		return true;
+	}
+
+	bool SeekFromEnd(Source& src, uint32_t back)
+	{
+		return back <= src.size && Seek(src, src.size - back);
+	}
+
+	// Reads exactly n bytes at the current position.
+	bool Read(Source& src, void* out, uint32_t n, DWORD* got = nullptr)
+	{
+		if (got) *got = 0;
+		const uint32_t avail = src.size - src.pos;
+		const uint32_t want = n < avail ? n : avail;
+		LARGE_INTEGER p;
+		p.QuadPart = static_cast<LONGLONG>(src.base) + src.pos;
+		DWORD read = 0;
+		if (!SetFilePointerEx(src.file, p, nullptr, FILE_BEGIN) || !ReadFile(src.file, out, want, &read, nullptr)) return false;
+		src.pos += read;
+		if (got) *got = read;
+		return read == n;
+	}
+
+	bool ReadId3v2(Source& file, std::string& title, std::string& artist)
 	{
 		uint8_t header[10];
 		DWORD read = 0;
-		SetFilePointer(file, 0, nullptr, FILE_BEGIN);
-		if (!ReadFile(file, header, sizeof(header), &read, nullptr) || read != sizeof(header)) return false;
+		Seek(file, 0);
+		if (!Read(file, header, sizeof(header))) return false;
 		if (header[0] != 'I' || header[1] != 'D' || header[2] != '3') return false;
 		const int version = header[3];
 		const uint8_t flags = header[5];
@@ -75,7 +138,7 @@ namespace
 		if (version < 2 || version > 4 || size == 0 || size > 4 * 1024 * 1024 || (flags & 0x80)) return false; // unsynchronised tags are rare: skip
 
 		std::vector<uint8_t> tag(size);
-		if (!ReadFile(file, tag.data(), size, &read, nullptr)) return false;
+		Read(file, tag.data(), size, &read);
 		tag.resize(read);
 
 		size_t pos = 0;
@@ -100,12 +163,10 @@ namespace
 		return !title.empty() || !artist.empty();
 	}
 
-	bool ReadId3v1(HANDLE file, std::string& title, std::string& artist)
+	bool ReadId3v1(Source& file, std::string& title, std::string& artist)
 	{
 		uint8_t tag[128];
-		DWORD read = 0;
-		if (SetFilePointer(file, -128, nullptr, FILE_END) == INVALID_SET_FILE_POINTER) return false;
-		if (!ReadFile(file, tag, sizeof(tag), &read, nullptr) || read != sizeof(tag)) return false;
+		if (!SeekFromEnd(file, 128) || !Read(file, tag, sizeof(tag))) return false;
 		if (tag[0] != 'T' || tag[1] != 'A' || tag[2] != 'G') return false;
 		title = Trim(CodePageToUtf8(reinterpret_cast<const char*>(tag + 3), 30, 28591));
 		artist = Trim(CodePageToUtf8(reinterpret_cast<const char*>(tag + 33), 30, 28591));
@@ -127,12 +188,11 @@ namespace
 
 	// Reads only the frame headers and the small number frames, skipping the
 	// others (cover images can be megabytes).
-	int ReadId3v2Track(HANDLE file)
+	int ReadId3v2Track(Source& file)
 	{
 		uint8_t header[10];
-		DWORD read = 0;
-		SetFilePointer(file, 0, nullptr, FILE_BEGIN);
-		if (!ReadFile(file, header, sizeof(header), &read, nullptr) || read != sizeof(header)) return 0;
+		Seek(file, 0);
+		if (!Read(file, header, sizeof(header))) return 0;
 		if (header[0] != 'I' || header[1] != 'D' || header[2] != '3') return 0;
 		const int version = header[3];
 		const uint8_t flags = header[5];
@@ -142,16 +202,16 @@ namespace
 		uint32_t pos = 0;
 		if (version >= 3 && (flags & 0x40)) {
 			uint8_t ext[4];
-			if (!ReadFile(file, ext, 4, &read, nullptr) || read != 4) return 0;
+			if (!Read(file, ext, 4)) return 0;
 			pos = version == 4 ? SyncSafe(ext) : BigEndian(ext, 4) + 4;
 		}
 		const uint32_t idSize = version == 2 ? 3 : 4;
 		const uint32_t frameHeader = version == 2 ? 6 : 10;
 		int track = 0, disc = 0;
 		while (pos + frameHeader <= size) {
-			if (SetFilePointer(file, 10 + pos, nullptr, FILE_BEGIN) == INVALID_SET_FILE_POINTER) break;
+			if (!Seek(file, 10 + pos)) break;
 			uint8_t f[10];
-			if (!ReadFile(file, f, frameHeader, &read, nullptr) || read != frameHeader || f[0] == 0) break;
+			if (!Read(file, f, frameHeader) || f[0] == 0) break;
 			const std::string id(reinterpret_cast<const char*>(f), idSize);
 			const uint32_t frameSize = version == 2 ? BigEndian(f + 3, 3) : version == 4 ? SyncSafe(f + 4) : BigEndian(f + 4, 4);
 			if (frameSize == 0 || pos + frameHeader + frameSize > size) break;
@@ -159,7 +219,7 @@ namespace
 			const bool isDisc = id == "TPOS" || id == "TPA";
 			if ((isTrack || isDisc) && frameSize < 64) {
 				uint8_t body[64];
-				if (!ReadFile(file, body, frameSize, &read, nullptr) || read != frameSize) break;
+				if (!Read(file, body, frameSize)) break;
 				const int n = LeadingNumber(DecodeText(body, frameSize));
 				if (isTrack) track = n; else disc = n;
 			}
@@ -168,12 +228,10 @@ namespace
 		return track > 0 ? (disc > 0 && disc < 1000 ? disc : 0) * 1000 + track : 0;
 	}
 
-	int ReadId3v1Track(HANDLE file)
+	int ReadId3v1Track(Source& file)
 	{
 		uint8_t tag[128];
-		DWORD read = 0;
-		if (SetFilePointer(file, -128, nullptr, FILE_END) == INVALID_SET_FILE_POINTER) return 0;
-		if (!ReadFile(file, tag, sizeof(tag), &read, nullptr) || read != sizeof(tag)) return 0;
+		if (!SeekFromEnd(file, 128) || !Read(file, tag, sizeof(tag))) return 0;
 		if (tag[0] != 'T' || tag[1] != 'A' || tag[2] != 'G') return 0;
 		return tag[125] == 0 ? tag[126] : 0; // ID3v1.1: zero byte, then the track
 	}
@@ -181,11 +239,11 @@ namespace
 
 int SongInfo::TrackNumber(const std::string& path)
 {
-	HANDLE file = CreateFileA(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-	if (file == INVALID_HANDLE_VALUE) return 0;
+	Source file;
+	if (!OpenSource(path, file)) return 0;
 	int track = ReadId3v2Track(file);
 	if (track == 0) track = ReadId3v1Track(file);
-	CloseHandle(file);
+	CloseSource(file);
 	return track;
 }
 
@@ -197,13 +255,13 @@ std::string SongInfo::AnsiToUtf8(const std::string& text)
 std::string SongInfo::Describe(const std::string& path)
 {
 	std::string title, artist;
-	HANDLE file = CreateFileA(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-	if (file != INVALID_HANDLE_VALUE) {
+	Source file;
+	if (OpenSource(path, file)) {
 		if (!ReadId3v2(file, title, artist)) {
 			title.clear(); artist.clear();
 			ReadId3v1(file, title, artist);
 		}
-		CloseHandle(file);
+		CloseSource(file);
 	}
 	if (title.empty()) {
 		std::string name = path.substr(path.find_last_of("\\/") + 1);

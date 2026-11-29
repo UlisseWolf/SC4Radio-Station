@@ -3,6 +3,15 @@
 All notable changes to SC4Radio-Station are listed here, newest first. Versions follow
 [Semantic Versioning](https://semver.org).
 
+## 1.1.0 (in testing)
+
+- Station packs: a station folder can hold its songs and logo in one `.sc4radio` file (DBPF) instead of loose MP3
+  files. The songs play straight from the pack through the game's MP3 reader: nothing is extracted. New script
+  `tools/make_station_dat.py` to create a pack from a station folder.
+- Song names are compared by their file name only, also for playlist entries with a full path.
+- Detailed log lines for station packs (playlist read by the game, existence checks, MP3 reader) to confirm the
+  new feature in game.
+
 ## 1.0.0
 
 First stable version, tested in game with SimCity 4 Deluxe 1.1.641 (Steam). The release candidates

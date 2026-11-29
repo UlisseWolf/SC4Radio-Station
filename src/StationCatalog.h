@@ -21,7 +21,8 @@ namespace StationCatalog
 
 	// Reads the folder names of the game's stations (<gameRadioDir>\Stations\*)
 	// and prepares the custom stations: every subfolder of customDir with audio
-	// files in it gets a hidden 4-character .id file (created, or renamed when
+	// files or a station pack (.sc4radio, see StationPack) in it gets a hidden
+	// 4-character .id file (created, or renamed when
 	// it clashes with another station). Returns the number of custom stations.
 	int Scan(const std::string& gameRadioDir, const std::string& customDir);
 
