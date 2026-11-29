@@ -39,6 +39,12 @@ void Settings::Load(const std::string& iniPath)
 		: SongOrder::Track;
 	iconX = static_cast<int>(GetPrivateProfileIntA(kSection, "IconX", -8, iniPath.c_str()));
 	iconY = static_cast<int>(GetPrivateProfileIntA(kSection, "IconY", 8, iniPath.c_str()));
+	{
+		char gap[16];
+		GetPrivateProfileStringA(kSection, "SongGap", "1000", gap, sizeof(gap), iniPath.c_str());
+		if (_stricmp(gap, "default") == 0) songGapMs = 4000;
+		else if (gap[0] >= '0' && gap[0] <= '9') songGapMs = atoi(gap) > 60000 ? 60000 : atoi(gap);
+	}
 	djChance = ReadChance("DJChance", iniPath);
 	jingleChance = ReadChance("JingleChance", iniPath);
 	commercialChance = ReadChance("CommercialChance", iniPath);

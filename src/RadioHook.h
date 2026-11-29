@@ -71,6 +71,11 @@ namespace RadioHook
 	// Returns false if the code is not the expected one.
 	bool SetClipChances(int dj, int jingle, int commercial);
 
+	// Pause between two songs: after a song ends, the station tick waits until
+	// a stopwatch passes 4000 ms ("cmp eax, 0FA0h" at 0x8D2D45) before it
+	// plays the next one. Returns false if the code is not the expected one.
+	bool SetSongGap(int milliseconds);
+
 	// Adds the stations in <dir>\<station>\ (audio files directly in the
 	// station folder, a *.id file for the name) after the game's own stations,
 	// using the game's loader. Returns the number of stations added.

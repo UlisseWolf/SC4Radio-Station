@@ -605,3 +605,24 @@ bool RadioHook::SetClipChances(int dj, int jingle, int commercial)
 		reinterpret_cast<const uint8_t*>(sites[2].addr)[2]);
 	return true;
 }
+
+bool RadioHook::SetSongGap(int milliseconds)
+{
+	uint8_t* p = reinterpret_cast<uint8_t*>(0x008D2D45); // cmp eax, imm32 (game: 4000)
+	uint32_t current;
+	std::memcpy(&current, p + 1, 4);
+	if (p[0] != 0x3D || current > 60000 || p[5] != 0x0F || p[6] != 0x82) { // followed by jb
+		Logger::Write("Song gap: unexpected code at 008D2D45, game value kept");
+		return false;
+	}
+	const uint32_t value = static_cast<uint32_t>(milliseconds < 0 ? 4000 : milliseconds > 60000 ? 60000 : milliseconds);
+	if (current != value) {
+		DWORD old;
+		if (!VirtualProtect(p + 1, 4, PAGE_EXECUTE_READWRITE, &old)) return false;
+		std::memcpy(p + 1, &value, 4);
+		VirtualProtect(p + 1, 4, old, &old);
+		FlushInstructionCache(GetCurrentProcess(), p + 1, 4);
+	}
+	Logger::Write("Song gap: %u ms", value);
+	return true;
+}

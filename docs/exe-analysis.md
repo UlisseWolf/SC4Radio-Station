@@ -231,3 +231,6 @@ pointer. It checks the first bytes of `0x4F2230` and `0x4F22C0` before using the
   (50), jingle `0x8D2DF2` (10), commercial `0x8D2E15` (10). Segment types in PlayNext `0x8D4127`: 1 = DJ (list
   +0xB4), 2 = jingle (+0xD0), 3 = commercials (+0xEC). The plugin writes `DJChance`, `JingleChance` and
   `CommercialChance` into the last three immediates.
+- Pause between songs: when the stream stops, the tick sets +0x24 and starts a stopwatch (+0x28, `0x88FF0A` /
+  `0x8905C4`); the next segment is chosen only when the elapsed time (`0x890198`) reaches 4000 ms
+  (`cmp eax, 0FA0h; jb` at `0x8D2D45`). The plugin writes `SongGap` into that immediate.
