@@ -253,6 +253,18 @@ private:
 		args.erase(0, args.find_first_not_of(" \t"));
 		args.erase(args.find_last_not_of(" \t") + 1);
 
+		// With arguments the game matches the cheat by prefix, so "RadioClip Commercial"
+		// arrives as the "Radio" cheat. Pick the cheat from the first word instead.
+		std::string word(line ? line : "");
+		word = word.substr(0, word.find_first_of(" \t"));
+		const struct { const char* name; uint32_t id; } byName[] = {
+			{ "Radio", kCheatRadio }, { "RadioNext", kCheatRadioNext }, { "RadioPrev", kCheatRadioPrev },
+			{ "RadioSkip", kCheatRadioSkip }, { "RadioClip", kCheatRadioClip }, { "RadioInfo", kCheatRadioInfo },
+		};
+		for (const auto& c : byName) {
+			if (_stricmp(word.c_str(), c.name) == 0) { id = c.id; break; }
+		}
+
 		switch (id) {
 		case kCheatRadio:
 			if (args.empty()) {
