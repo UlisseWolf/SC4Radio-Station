@@ -3,9 +3,11 @@
 All notable changes to SC4Radio-Station are listed here, newest first. Versions follow
 [Semantic Versioning](https://semver.org).
 
-## Unreleased
+## 1.1.1
 
-- German translation of the dialog and the radio button, by Andreas Roth.
+- The dialog and the radio button speak every language of the game: German by Andreas Roth, plus French, Spanish,
+  Dutch, Danish, Swedish, Norwegian, Finnish, Russian, Portuguese, Japanese, Polish, Simplified and Traditional
+  Chinese, Thai and Korean (English and Italian as before; UK English uses English).
 - The Radio Station dialog is 24 pixels wider, so that longer translations fit: the Skip Song button is 110 pixels
   wide (German "Überspringen" did not fit), and the station list, the song line, the volume sliders and Accept /
   Cancel are wider too.
