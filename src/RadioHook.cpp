@@ -3,6 +3,8 @@
 #include "RadioHook.h"
 #include "Logger.h"
 #include "SongInfo.h"
+#include "StationPack.h"
+#include <set>
 #include "cIGZFrameWork.h"
 #include "cRZBaseString.h"
 #include <windows.h>
@@ -156,10 +158,18 @@ namespace
 	};
 
 	// Case-insensitive comparison; runs of digits compare by value ("2" < "10").
+	// File name part of an entry (playlist entries can be full paths).
+	const char* NameStart(const ListNode* n)
+	{
+		const char* name = n->begin;
+		for (const char* c = n->begin; c < n->end; ++c) if (*c == '\\' || *c == '/') name = c + 1;
+		return name;
+	}
+
 	bool NaturalLess(const ListNode* a, const ListNode* b)
 	{
-		const char* p = a->begin; const char* pe = a->end;
-		const char* q = b->begin; const char* qe = b->end;
+		const char* p = NameStart(a); const char* pe = a->end;
+		const char* q = NameStart(b); const char* qe = b->end;
 		while (p < pe && q < qe) {
 			const unsigned char c = static_cast<unsigned char>(*p), d = static_cast<unsigned char>(*q);
 			if (c >= '0' && c <= '9' && d >= '0' && d <= '9') {
@@ -199,9 +209,12 @@ namespace
 
 	int CachedTrackNumber(const std::string& path)
 	{
-		WIN32_FILE_ATTRIBUTE_DATA data;
-		if (!GetFileAttributesExA(path.c_str(), GetFileExInfoStandard, &data)) return 0;
-		const ULONGLONG modified = (static_cast<ULONGLONG>(data.ftLastWriteTime.dwHighDateTime) << 32) | data.ftLastWriteTime.dwLowDateTime;
+		ULONGLONG modified = StationPack::ModifiedTime(path.c_str()); // songs inside a station pack
+		if (modified == 0) {
+			WIN32_FILE_ATTRIBUTE_DATA data;
+			if (!GetFileAttributesExA(path.c_str(), GetFileExInfoStandard, &data)) return 0;
+			modified = (static_cast<ULONGLONG>(data.ftLastWriteTime.dwHighDateTime) << 32) | data.ftLastWriteTime.dwLowDateTime;
+		}
 		auto it = g_trackCache.find(path);
 		if (it != g_trackCache.end() && it->second.modified == modified) return it->second.track;
 		const int track = SongInfo::TrackNumber(path);
@@ -232,6 +245,19 @@ namespace
 		if (!head || head->next == head) return;
 		std::vector<SortEntry> entries;
 		for (ListNode* n = head->next; n != head && entries.size() < 100000; n = n->next) entries.push_back(SortEntry{ n, 0 });
+
+		// Diagnostics for station packs: the entries the game read from the hidden playlist.
+		{
+			static std::set<std::string> logged;
+			const std::string first(entries.front().node->begin, entries.front().node->end);
+			std::string lower = first;
+			std::transform(lower.begin(), lower.end(), lower.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+			const bool virt = StationPack::IsVirtual(first.c_str());
+			if ((virt || lower.find(".sc4radio") != std::string::npos || lower.find(".dat\\") != std::string::npos) && logged.insert(first).second) {
+				Logger::Write("Pack playlist read by the game: %u entries, first '%s'%s", static_cast<unsigned>(entries.size()), first.c_str(),
+					virt ? "" : " (NOT a known pack path)");
+			}
+		}
 		if (g_songOrder == SongOrder::Track) {
 			const std::string folder = ListDirectory(dir);
 			for (SortEntry& e : entries) {
@@ -258,8 +284,52 @@ namespace
 	}
 
 	// Replacement for the station's SortList (slot 18).
+	// cIGZRadio slot 26, GetOption(index) (0x8D2BA3): 0 = DJ (+0x30), 1 =
+	// commercials (+0x31), 3 = language fallback (+0x32); any other index is
+	// false. A station plays a kind of clip only if this is true (slot 20,
+	// 0x8D2EB0, asks 0 for DJ, 1 for commercials and 2 for jingles, so the game
+	// never plays jingles). The values come from the game's settings and are
+	// normally off.
+	typedef bool(__fastcall* GetOptionFn)(void* self, void* edx, int index);
+	constexpr uint32_t kSlotGetOption = 26;
+	constexpr uintptr_t kGetOptionAddr = 0x008D2BA3;
+	GetOptionFn g_origGetOption = nullptr;
+	bool g_clipEnabled[3] = { true, true, true }; // DJ, commercials, jingles (indexes 0, 1, 2)
+
+	bool __fastcall Hook_GetOption(void* self, void* edx, int index)
+	{
+		if (index >= 0 && index <= 2) return g_clipEnabled[index];
+		return g_origGetOption(self, edx, index);
+	}
+
+	size_t CountList(const void* list)
+	{
+		const ListNode* head = *static_cast<ListNode* const*>(list);
+		size_t n = 0;
+		if (head) for (const ListNode* p = head->next; p && p != head && n < 100000; p = p->next) ++n;
+		return n;
+	}
+
+	// Diagnostics: the size of the four lists of a station, once per station
+	// and whenever they change (station +0x98 music, +0xB4 DJ, +0xD0 commercials, +0xEC jingles).
+	void LogStationLists(void* station, const void* list)
+	{
+		const char* base = static_cast<const char*>(station);
+		if (list != base + 0x98) return; // Reorder sorts the music list once per activation
+		const size_t counts[4] = { CountList(base + 0x98), CountList(base + 0xB4), CountList(base + 0xEC), CountList(base + 0xD0) };
+		static std::map<void*, std::vector<size_t>> logged;
+		std::vector<size_t> now(counts, counts + 4);
+		if (logged[station] == now) return;
+		logged[station] = now;
+		char name[5] = {};
+		reinterpret_cast<GetName4Fn>(kStationGetName4Addr)(station, nullptr, name);
+		Logger::Write("Station '%.4s' lists: %u songs, %u DJ, %u jingles, %u commercials", name,
+			static_cast<unsigned>(counts[0]), static_cast<unsigned>(counts[1]), static_cast<unsigned>(counts[2]), static_cast<unsigned>(counts[3]));
+	}
+
 	bool __fastcall Hook_SortList(void* self, void* edx, void* dir, void* list, int mode)
 	{
+		LogStationLists(self, list);
 		if (g_songOrder != SongOrder::Shuffle && mode == kOrderModeSorted) {
 			SortSongs(dir, list);
 			return true;
@@ -400,9 +470,16 @@ bool RadioHook::GetCurrentStation(uint32_t& index)
 bool RadioHook::SwitchToStation(uint32_t index)
 {
 	if (!g_ready || index >= GetStationCount()) return false;
+	uint32_t before = UINT32_MAX;
+	GetCurrentStation(before);
 	g_bypass = true;
 	bool ok = g_origSetStationByIndex(g_radio, nullptr, index);
 	g_bypass = false;
+	// SetStation (0x8D3066) stops the song and activates the new station, but
+	// the station only starts its next song on its own schedule, which can take
+	// minutes. Ask for the next song now (the same message as Skip Song, which
+	// the radio handles after the stop).
+	if (ok && before != index) PlayNextSong();
 	return ok;
 }
 
@@ -539,4 +616,127 @@ bool RadioHook::ApplySongOrder(SongOrder order)
 		reinterpret_cast<ReorderFn>(kStationReorderAddr)(station, nullptr, kOrderModeSorted);
 	}
 	return true;
+}
+
+bool RadioHook::SetClipChances(int music, int dj, int jingle, int commercial)
+{
+	// Clips play only when the radio's options allow them: a chance of 0
+	// switches a kind off, any other value (or the game's default) on.
+	if (g_ready) {
+		uintptr_t* slot = &RadioVTable()[kSlotGetOption];
+		if (*slot == kGetOptionAddr || *slot == reinterpret_cast<uintptr_t>(&Hook_GetOption)) {
+			g_clipEnabled[0] = dj != 0;
+			g_clipEnabled[1] = commercial != 0;
+			g_clipEnabled[2] = jingle != 0;
+			if (*slot == kGetOptionAddr) {
+				g_origGetOption = reinterpret_cast<GetOptionFn>(*slot);
+				DWORD oldProtect;
+				if (VirtualProtect(slot, sizeof(*slot), PAGE_READWRITE, &oldProtect)) {
+					*slot = reinterpret_cast<uintptr_t>(&Hook_GetOption);
+					VirtualProtect(slot, sizeof(*slot), oldProtect, &oldProtect);
+				}
+			}
+		}
+		else {
+			Logger::Write("Clip options: unexpected radio slot 26, DJ and commercials follow the game's settings");
+		}
+	}
+
+	// "cmp edx, imm8" after rand() % 100 in the station tick, with the game's value.
+	struct Site { uintptr_t addr; uint8_t original; int value; const char* name; };
+	const Site sites[] = {
+		{ 0x008D2D74, 0x4B, music, "music" },
+		{ 0x008D2DCB, 0x32, dj, "DJ" },
+		{ 0x008D2E15, 0x0A, jingle, "jingles" },         // segment type 3: list +0xEC, folder +0xD8 (Jingle\)
+		{ 0x008D2DF2, 0x0A, commercial, "commercials" }, // segment type 2: list +0xD0, folder +0xBC (Commercials\)
+	};
+	for (const Site& s : sites) {
+		const uint8_t* p = reinterpret_cast<const uint8_t*>(s.addr);
+		if (p[0] != 0x83 || p[1] != 0xFA || (p[2] != s.original && p[2] > 100)) {
+			Logger::Write("Clip chances: unexpected code at %08X, game values kept", static_cast<unsigned>(s.addr));
+			return false;
+		}
+	}
+	for (const Site& s : sites) {
+		uint8_t* imm = reinterpret_cast<uint8_t*>(s.addr) + 2;
+		const uint8_t value = static_cast<uint8_t>(s.value < 0 ? s.original : s.value > 100 ? 100 : s.value);
+		if (*imm == value) continue;
+		DWORD old;
+		if (!VirtualProtect(imm, 1, PAGE_EXECUTE_READWRITE, &old)) return false;
+		*imm = value;
+		VirtualProtect(imm, 1, old, &old);
+		FlushInstructionCache(GetCurrentProcess(), imm, 1);
+	}
+	Logger::Write("Clip chances: another song %d%%, DJ %d%%, jingles %d%%, commercials %d%%",
+		reinterpret_cast<const uint8_t*>(sites[0].addr)[2], reinterpret_cast<const uint8_t*>(sites[1].addr)[2],
+		reinterpret_cast<const uint8_t*>(sites[2].addr)[2], reinterpret_cast<const uint8_t*>(sites[3].addr)[2]);
+	return true;
+}
+
+bool RadioHook::SetSongGap(int milliseconds)
+{
+	uint8_t* p = reinterpret_cast<uint8_t*>(0x008D2D45); // cmp eax, imm32 (game: 4000)
+	uint32_t current;
+	std::memcpy(&current, p + 1, 4);
+	if (p[0] != 0x3D || current > 60000 || p[5] != 0x0F || p[6] != 0x82) { // followed by jb
+		Logger::Write("Song gap: unexpected code at 008D2D45, game value kept");
+		return false;
+	}
+	const uint32_t value = static_cast<uint32_t>(milliseconds < 0 ? 4000 : milliseconds > 60000 ? 60000 : milliseconds);
+	if (current != value) {
+		DWORD old;
+		if (!VirtualProtect(p + 1, 4, PAGE_EXECUTE_READWRITE, &old)) return false;
+		std::memcpy(p + 1, &value, 4);
+		VirtualProtect(p + 1, 4, old, &old);
+		FlushInstructionCache(GetCurrentProcess(), p + 1, 4);
+	}
+	Logger::Write("Song gap: %u ms", value);
+	return true;
+}
+
+bool RadioHook::GetClipFolders(uint32_t index, std::string folders[3])
+{
+	if (!g_ready || index >= GetStationCount()) return false;
+	char* station = static_cast<char*>(Slot<GetStationByIndexFn>(kSlotGetStationByIndex)(g_radio, nullptr, index));
+	if (!station || *reinterpret_cast<uintptr_t*>(station) != kStationVTable) return false;
+	const size_t offsets[3] = { 0xA0, 0xD8, 0xBC }; // DJ, Jingle, Commercials (cRZString: +4 begin, +8 end)
+	for (int i = 0; i < 3; ++i) {
+		const char* begin = *reinterpret_cast<const char* const*>(station + offsets[i] + 4);
+		const char* end = *reinterpret_cast<const char* const*>(station + offsets[i] + 8);
+		if (!begin || end < begin || end - begin > 1024) return false;
+		folders[i].assign(begin, end);
+	}
+	return true;
+}
+
+bool RadioHook::GetListSizes(uint32_t index, size_t sizes[4])
+{
+	if (!g_ready || index >= GetStationCount()) return false;
+	char* station = static_cast<char*>(Slot<GetStationByIndexFn>(kSlotGetStationByIndex)(g_radio, nullptr, index));
+	if (!station || *reinterpret_cast<uintptr_t*>(station) != kStationVTable) return false;
+	sizes[0] = CountList(station + 0x98);
+	sizes[1] = CountList(station + 0xB4);
+	sizes[2] = CountList(station + 0xEC); // jingles
+	sizes[3] = CountList(station + 0xD0); // commercials
+	return true;
+}
+
+bool RadioHook::PlayClipNow(int kind)
+{
+	// Station segment types (PlayNext, slot 23, 0x8D4127): 1 = DJ (list +0xB4),
+	// 2 = commercials (+0xD0), 3 = jingles (+0xEC).
+	if (!g_ready || kind < 1 || kind > 3) return false;
+	uint32_t index = 0;
+	if (!GetCurrentStation(index)) return false;
+	char* station = static_cast<char*>(Slot<GetStationByIndexFn>(kSlotGetStationByIndex)(g_radio, nullptr, index));
+	if (!station || *reinterpret_cast<uintptr_t*>(station) != kStationVTable) return false;
+	constexpr int kStationSlotPlayNext = 23;
+	constexpr uintptr_t kStationPlayNextAddr = 0x008D4127;
+	if (reinterpret_cast<uintptr_t*>(kStationVTable)[kStationSlotPlayNext] != kStationPlayNextAddr) return false;
+	const int type = kind == 1 ? 1 : kind == 2 ? 3 : 2;
+	const size_t listOffset = type == 1 ? 0xB4 : type == 2 ? 0xD0 : 0xEC;
+	if (CountList(station + listOffset) == 0) return false; // PlayNext needs a song in the list
+	typedef bool(__fastcall* PlayNextFn)(void* self, void* edx, int type);
+	station[0x24] = 0; // as the station tick does before PlayNext
+	return reinterpret_cast<PlayNextFn>(kStationPlayNextAddr)(station, nullptr, type);
 }

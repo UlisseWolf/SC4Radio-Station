@@ -6,6 +6,10 @@
 //   Radio auto         back to the game's default (Region/Mayor switching)
 //   RadioNext / RadioPrev   cycle through the stations
 //   RadioSkip          skip to the next song
+// Debug cheats (DebugCheats=true in the INI):
+//   RadioClip DJ|Jingle|Commercial   play a clip of the current station now
+//   RadioInfo          current station, song, list sizes and settings
+#include "Mp3Bridge.h"
 #include "AudioSettings.h"
 #include "Logger.h"
 #include "RadioController.h"
@@ -49,6 +53,8 @@ namespace
 	constexpr uint32_t kCheatRadioNext = 0x5AD10C51;
 	constexpr uint32_t kCheatRadioPrev = 0x5AD10C52;
 	constexpr uint32_t kCheatRadioSkip = 0x5AD10C53;
+	constexpr uint32_t kCheatRadioClip = 0x5AD10C54;
+	constexpr uint32_t kCheatRadioInfo = 0x5AD10C55;
 
 	constexpr const char* kTitle = "SC4Radio-Station";
 
@@ -130,6 +136,9 @@ public:
 			return true;
 		}
 
+		// Before the stations are loaded: station packs (.sc4radio) play through the game's MP3 reader.
+		if (Mp3Bridge::Install()) Logger::Write("Station packs (.sc4radio): enabled");
+
 		std::string radioDir = RadioHook::GetRadioDirectory();
 		if (radioDir.empty()) radioDir = ExeDirectory() + "Radio\\";
 		Logger::Write("Radio directory: %s", radioDir.c_str());
@@ -140,6 +149,8 @@ public:
 			const int loaded = RadioHook::LoadStationsFrom(customDir);
 			Logger::Write("Custom stations in %s: %d found, %d loaded", customDir.c_str(), customCount, loaded);
 		}
+
+		StationCatalog::PrepareClipPlaylists();
 
 		if (!RadioHook::InstallHook()) {
 			Logger::Write("Hook installation failed: the mod is disabled.");
@@ -152,6 +163,8 @@ public:
 		if (RadioHook::ApplySongOrder(settings.songOrder)) {
 			Logger::Write("Song order: %s", SongOrderName(settings.songOrder));
 		}
+		RadioHook::SetSongGap(settings.songGapMs);
+		RadioHook::SetClipChances(settings.musicChance, settings.djChance, settings.jingleChance, settings.commercialChance);
 		StationCatalog::PrepareLogos();
 
 		if (!settings.station.empty()) {
@@ -222,6 +235,11 @@ private:
 			cheats->RegisterCheatCode(kCheatRadioNext, cRZBaseString("RadioNext"));
 			cheats->RegisterCheatCode(kCheatRadioPrev, cRZBaseString("RadioPrev"));
 			cheats->RegisterCheatCode(kCheatRadioSkip, cRZBaseString("RadioSkip"));
+			if (settings.debugCheats) {
+				cheats->RegisterCheatCode(kCheatRadioClip, cRZBaseString("RadioClip"));
+				cheats->RegisterCheatCode(kCheatRadioInfo, cRZBaseString("RadioInfo"));
+				Logger::Write("Debug cheats enabled: RadioClip, RadioInfo");
+			}
 			cheats->Release();
 		}
 		sc4App->Release();
@@ -235,6 +253,18 @@ private:
 		args.erase(0, args.find_first_not_of(" \t"));
 		args.erase(args.find_last_not_of(" \t") + 1);
 
+		// With arguments the game matches the cheat by prefix, so "RadioClip Commercial"
+		// arrives as the "Radio" cheat. Pick the cheat from the first word instead.
+		std::string word(line ? line : "");
+		word = word.substr(0, word.find_first_of(" \t"));
+		const struct { const char* name; uint32_t id; } byName[] = {
+			{ "Radio", kCheatRadio }, { "RadioNext", kCheatRadioNext }, { "RadioPrev", kCheatRadioPrev },
+			{ "RadioSkip", kCheatRadioSkip }, { "RadioClip", kCheatRadioClip }, { "RadioInfo", kCheatRadioInfo },
+		};
+		for (const auto& c : byName) {
+			if (_stricmp(word.c_str(), c.name) == 0) { id = c.id; break; }
+		}
+
 		switch (id) {
 		case kCheatRadio:
 			if (args.empty()) {
@@ -246,7 +276,51 @@ private:
 		case kCheatRadioNext: RadioController::Cycle(+1); break;
 		case kCheatRadioPrev: RadioController::Cycle(-1); break;
 		case kCheatRadioSkip: RadioController::SkipSong(); break;
+		case kCheatRadioClip: if (settings.debugCheats) PlayClip(args); break;
+		case kCheatRadioInfo: if (settings.debugCheats) ShowInfo(); break;
 		}
+	}
+
+	void PlayClip(const std::string& what)
+	{
+		int kind = 0;
+		const char* names[] = { "", "DJ", "jingle", "commercial" };
+		if (_stricmp(what.c_str(), "dj") == 0) kind = 1;
+		else if (_strnicmp(what.c_str(), "jingle", 6) == 0) kind = 2;
+		else if (_strnicmp(what.c_str(), "commercial", 10) == 0 || _strnicmp(what.c_str(), "ad", 2) == 0) kind = 3;
+		if (kind == 0) {
+			ShowMessage("RadioClip DJ | Jingle | Commercial", MB_ICONINFORMATION);
+			return;
+		}
+		if (RadioHook::PlayClipNow(kind)) Logger::Write("Debug: RadioClip %s", names[kind]);
+		else {
+			Logger::Write("Debug: RadioClip %s - the current station has none", names[kind]);
+			ShowMessage(std::string("The current station has no ") + names[kind] + " clips.", MB_ICONWARNING);
+		}
+	}
+
+	void ShowInfo()
+	{
+		std::string text;
+		uint32_t current = 0;
+		if (RadioHook::GetCurrentStation(current)) {
+			for (const StationInfo& s : StationCatalog::List()) {
+				if (s.index == current) text += "Station: " + s.DisplayName() + " (id " + s.key.Str() + ")\n";
+			}
+			size_t sizes[4];
+			if (RadioHook::GetListSizes(current, sizes)) {
+				text += "Lists: " + std::to_string(sizes[0]) + " songs, " + std::to_string(sizes[1]) + " DJ, " +
+					std::to_string(sizes[2]) + " jingles, " + std::to_string(sizes[3]) + " commercials\n";
+			}
+		}
+		std::string song;
+		if (RadioHook::GetCurrentSong(song)) text += "Playing: " + song + "\n";
+		auto chance = [](int v) { return v < 0 ? std::string("default") : std::to_string(v) + "%"; };
+		text += "SongGap: " + std::to_string(settings.songGapMs) + " ms\n";
+		text += "Chances: music " + chance(settings.musicChance) + ", DJ " + chance(settings.djChance) + ", jingles " +
+			chance(settings.jingleChance) + ", commercials " + chance(settings.commercialChance);
+		Logger::Write("Debug: RadioInfo\n%s", text.c_str());
+		ShowMessage(text, MB_ICONINFORMATION);
 	}
 
 	void ShowStationList()

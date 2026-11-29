@@ -42,6 +42,7 @@ namespace RadioHook
 	bool GetLastGameRequest(uint32_t& index);
 
 	// Switches immediately (bypasses the lock check).
+	// Switches to a station and starts its next song at once.
 	bool SwitchToStation(uint32_t index);
 	bool PlayNextSong();
 	// File of the song the radio is playing, as passed to the sound system
@@ -63,6 +64,31 @@ namespace RadioHook
 	// Alphabetical: by file name (case-insensitive, numbers by value).
 	// Shuffle: the game's behaviour.
 	bool ApplySongOrder(SongOrder order);
+
+	// Chances (0-100 %, -1 = keep the game's) that a station plays another
+	// song before moving on to its next turn (75), and a DJ announcement, a
+	// jingle or a commercial when its turn comes (50 / 10 / 10). They are
+	// constants in the station's tick (0x8D2CFD: rand() % 100 < value).
+	// Returns false if the code is not the expected one.
+	bool SetClipChances(int music, int dj, int jingle, int commercial);
+
+	// Pause between two songs: after a song ends, the station tick waits until
+	// a stopwatch passes 4000 ms ("cmp eax, 0FA0h" at 0x8D2D45) before it
+	// plays the next one. Returns false if the code is not the expected one.
+	bool SetSongGap(int milliseconds);
+
+	// Folders the game reads a station's DJ announcements, jingles and
+	// commercials from, in that order (station +0xA0 / +0xD8 / +0xBC). The loader builds them
+	// as <station>\DJ\ + a language folder, so they are read from the station
+	// after it is loaded.
+	bool GetClipFolders(uint32_t index, std::string folders[3]);
+
+	// Debug: sizes of a station's lists: songs, DJ, jingles, commercials.
+	bool GetListSizes(uint32_t index, size_t sizes[4]);
+
+	// Debug: plays a clip of the current station now. kind: 1 = DJ,
+	// 2 = jingle, 3 = commercial. Returns false if the station has none.
+	bool PlayClipNow(int kind);
 
 	// Adds the stations in <dir>\<station>\ (audio files directly in the
 	// station folder, a *.id file for the name) after the game's own stations,

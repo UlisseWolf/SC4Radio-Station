@@ -1,6 +1,7 @@
 #include "StationCatalog.h"
 #include "Logger.h"
 #include "StationLogo.h"
+#include "StationPack.h"
 #include <windows.h>
 #include <algorithm>
 #include <cctype>
@@ -67,7 +68,9 @@ namespace
 		HANDLE h = FindFirstFileA((dir + "*").c_str(), &fd);
 		if (h == INVALID_HANDLE_VALUE) return out;
 		do {
-			if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && std::strcmp(fd.cFileName, ".") && std::strcmp(fd.cFileName, "..")) {
+			// Hidden folders are skipped: the plugin's own (the shared Commercials\ of station packs).
+			if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && !(fd.dwFileAttributes & FILE_ATTRIBUTE_HIDDEN) &&
+				std::strcmp(fd.cFileName, ".") && std::strcmp(fd.cFileName, "..")) {
 				out.push_back(fd.cFileName);
 			}
 		} while (FindNextFileA(h, &fd));
@@ -142,6 +145,8 @@ int StationCatalog::Scan(const std::string& gameRadioDir, const std::string& cus
 	int count = 0;
 	for (const std::string& folder : SubFolders(custom)) {
 		const std::string stationDir = custom + folder + "\\";
+		// Songs in a .sc4radio pack: the hidden playlist makes the folder a station.
+		StationPack::PrepareStation(stationDir, folder);
 		if (!HasAudio(stationDir)) {
 			if (DirExists(stationDir + "Music") && HasAudio(stationDir + "Music\\")) {
 				Logger::Write("Station '%s': move the audio files from Music\\ up into the station folder", folder.c_str());
@@ -238,16 +243,37 @@ bool StationCatalog::Resolve(const std::string& rawText, StationInfo& out)
 	return false;
 }
 
+void StationCatalog::PrepareClipPlaylists()
+{
+	// Every custom station takes part, with or without a pack, so that a
+	// shared folder (commercials) or an emptied pack loses its old playlist.
+	std::vector<StationPack::ClipFolders> stations;
+	for (const StationInfo& s : List()) {
+		for (const FolderEntry& e : g_folders) {
+			if (!KeyMatches(e.idName, s.key)) continue;
+			if (e.dir.find(kCustomFolderName) == std::string::npos) break; // the game's own stations
+			StationPack::ClipFolders c;
+			c.stationDir = e.dir;
+			c.stationName = e.folder;
+			if (RadioHook::GetClipFolders(s.index, c.folders)) stations.push_back(c);
+			break;
+		}
+	}
+	StationPack::PrepareClips(stations);
+}
+
 void StationCatalog::PrepareLogos()
 {
 	for (const StationInfo& s : List()) {
 		std::string image;
+		std::vector<uint8_t> packLogo;
 		for (const FolderEntry& e : g_folders) {
 			if (KeyMatches(e.idName, s.key)) {
 				image = StationLogo::FindImage(e.dir);
+				if (image.empty() && StationPack::HasPack(e.dir)) packLogo = StationPack::LogoBytes(e.dir);
 				break;
 			}
 		}
-		StationLogo::Prepare(s.key.Str(), image, s.DisplayName());
+		StationLogo::Prepare(s.key.Str(), image, s.DisplayName(), packLogo.empty() ? nullptr : &packLogo);
 	}
 }

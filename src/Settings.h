@@ -10,6 +10,16 @@ struct Settings
 	bool iconVisible = true;
 	int iconX = -8;   // negative: from the right edge
 	int iconY = 8;    // negative: from the bottom edge
+	// Chance (0-100 %) that a station plays a DJ announcement, a jingle or a
+	// commercial when its turn comes between songs; -1 = the game's value
+	// (50, 10, 10). DJChance / JingleChance / CommercialChance.
+	// Pause between two songs in milliseconds (SongGap); the game waits 4000.
+	int songGapMs = 0;
+	bool debugCheats = false; // DebugCheats: RadioClip and RadioInfo
+	int musicChance = -1; // MusicChance: another song before the next turn (game: 75)
+	int djChance = -1;
+	int jingleChance = -1;
+	int commercialChance = -1;
 
 	void Load(const std::string& iniPath);
 	void SaveStation(const std::string& iniPath) const;

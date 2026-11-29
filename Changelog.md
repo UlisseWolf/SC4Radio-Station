@@ -3,6 +3,29 @@
 All notable changes to SC4Radio-Station are listed here, newest first. Versions follow
 [Semantic Versioning](https://semver.org).
 
+## 1.1.0
+
+Tested in game: station packs with music, DJ and commercials, instant station change, no pause between songs.
+
+- Station packs: a station folder can hold its songs and logo in one `.sc4radio` file (DBPF) instead of loose MP3
+  files, including DJ announcements, jingles and commercials. The songs play straight from the pack through the
+  game's MP3 reader: nothing is extracted. New script
+  `tools/make_station_dat.py` to create a pack from a station folder.
+- No pause between songs (the game waits 4 seconds), set with `SongGap` (milliseconds, `0` in the included INI).
+- New settings `DJChance`, `JingleChance` and `CommercialChance` (0-100 %): how often a station plays a DJ
+  announcement, a jingle or a commercial when its turn comes; `default` keeps the game's 50 / 10 / 10.
+  `MusicChance` sets how often another song plays before that turn comes (game: 75). The game also needs a radio
+  option for each kind, normally off, and never plays jingles (it asks the wrong option); the plugin answers these
+  options itself: a kind plays unless its chance is 0.
+- Changing station (dialog, cheats, Automatic) starts the new station's next song at once, instead of waiting for
+  the station's own schedule, which could leave minutes of silence.
+- Song names are compared by their file name only, also for playlist entries with a full path.
+- Debug commands, off by default (`DebugCheats=true`): `RadioClip DJ|Jingle|Commercial` plays a clip of the
+  current station now, `RadioInfo` shows the station, the song, the list sizes and the settings.
+- DJ clips, jingles and commercials of a pack play: the game puts the clip folder in front of their playlist
+  entries, and the plugin now finds the pack path inside such paths.
+- Log lines for station packs (playlist read by the game, existence checks, MP3 reader).
+
 ## 1.0.0
 
 First stable version, tested in game with SimCity 4 Deluxe 1.1.641 (Steam). The release candidates

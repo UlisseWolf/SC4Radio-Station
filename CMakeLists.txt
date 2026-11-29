@@ -18,6 +18,8 @@ add_library(SC4RadioStation SHARED
     src/RadioDialog.cpp
     src/RadioIcon.cpp
     src/StationLogo.cpp
+    src/StationPack.cpp
+    src/Mp3Bridge.cpp
     src/SongInfo.cpp
     src/Localization.cpp
     src/AudioSettings.cpp

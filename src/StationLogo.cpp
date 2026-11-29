@@ -96,17 +96,27 @@ namespace
 
 	template <typename T> void SafeRelease(T*& p) { if (p) { p->Release(); p = nullptr; } }
 
-	// Fits an image file into the logo square, keeping its proportions.
-	bool DrawImage(IWICImagingFactory* wic, const std::string& file, Pixels& px)
+	// Fits an image (a file, or bytes in memory) into the logo square, keeping its proportions.
+	bool DrawImage(IWICImagingFactory* wic, const std::string& file, const std::vector<uint8_t>* bytes, Pixels& px)
 	{
 		IWICBitmapDecoder* decoder = nullptr;
 		IWICBitmapFrameDecode* frame = nullptr;
 		IWICFormatConverter* converter = nullptr;
 		IWICBitmapScaler* scaler = nullptr;
+		IWICStream* stream = nullptr;
 		bool ok = false;
 
-		const std::wstring path = Wide(file);
-		if (SUCCEEDED(wic->CreateDecoderFromFilename(path.c_str(), nullptr, GENERIC_READ, WICDecodeMetadataCacheOnDemand, &decoder)) &&
+		HRESULT hr;
+		if (bytes) {
+			hr = wic->CreateStream(&stream);
+			if (SUCCEEDED(hr)) hr = stream->InitializeFromMemory(const_cast<BYTE*>(bytes->data()), static_cast<DWORD>(bytes->size()));
+			if (SUCCEEDED(hr)) hr = wic->CreateDecoderFromStream(stream, nullptr, WICDecodeMetadataCacheOnLoad, &decoder);
+		}
+		else {
+			const std::wstring path = Wide(file);
+			hr = wic->CreateDecoderFromFilename(path.c_str(), nullptr, GENERIC_READ, WICDecodeMetadataCacheOnDemand, &decoder);
+		}
+		if (SUCCEEDED(hr) &&
 			SUCCEEDED(decoder->GetFrame(0, &frame)) &&
 			SUCCEEDED(wic->CreateFormatConverter(&converter)) &&
 			SUCCEEDED(converter->Initialize(frame, GUID_WICPixelFormat32bppPBGRA, WICBitmapDitherTypeNone, nullptr, 0.0, WICBitmapPaletteTypeCustom))) {
@@ -139,6 +149,7 @@ namespace
 		SafeRelease(converter);
 		SafeRelease(frame);
 		SafeRelease(decoder);
+		SafeRelease(stream);
 		return ok;
 	}
 
@@ -280,7 +291,7 @@ std::string StationLogo::FindImage(const std::string& stationDir)
 	return std::string();
 }
 
-void StationLogo::Prepare(const std::string& key, const std::string& image, const std::string& name)
+void StationLogo::Prepare(const std::string& key, const std::string& image, const std::string& name, const std::vector<uint8_t>* imageBytes)
 {
 	ComScope com;
 	IWICImagingFactory* wic = nullptr;
@@ -290,8 +301,10 @@ void StationLogo::Prepare(const std::string& key, const std::string& image, cons
 	}
 
 	Pixels px = Background();
-	if (image.empty() || !DrawImage(wic, image, px)) {
-		if (!image.empty()) Logger::Write("Cannot read the logo %s: using the default logo", image.c_str());
+	const bool haveBytes = imageBytes && !imageBytes->empty();
+	if (haveBytes ? !DrawImage(wic, std::string(), imageBytes, px) : (image.empty() || !DrawImage(wic, image, nullptr, px))) {
+		if (haveBytes) Logger::Write("Cannot read the logo inside the station pack of '%s': using the default logo", name.c_str());
+		else if (!image.empty()) Logger::Write("Cannot read the logo %s: using the default logo", image.c_str());
 		px = Background();
 		DrawDefault(name, px);
 	}

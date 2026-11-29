@@ -197,3 +197,65 @@ pointer. It checks the first bytes of `0x4F2230` and `0x4F22C0` before using the
   the file name, numbered songs first; ties and alphabetical mode by file name, case-insensitive, digits by value)
   with the last one moved to the front, so playback starts with the first; then it calls SetOrderMode(1) and
   Reorder(1) on every station.
+
+## Station packs: playing MP3 from a pack file
+
+- Play path: station PlayNext `0x8D4127` copies the song name; if `0x919E96(name)` (file exists, via
+  GetFileAttributes `[0xB628F4]`) is false it prepends the station folder. Radio slot 7 `0x8D3DC6` checks existence
+  again, `0x8D3BF8` posts message `0xEAB186DF` with the path, handler `0x8D321C` → `0x8D3132` → sound stream object
+  `radio+0x6C`, slot 36 (+0x90) play file (path, 1). `radio+0x6C` is created in radio Init (service slot 8,
+  `0x8D4687`): sound service `GetSystemService(0x1AF85BFB, 0x3AF85BB7)` (interface at +0x1C, vtable `0xAD7300`),
+  slot 9 returns the stream class ID, GZCOM CreateInstance with IID `0x206077D2`.
+- Playlists: station slot 25 `0x8D5827(dir, list)` replaces each `*.m3u` / `*.pls` entry (pattern `0xACC1A0`) of
+  the song list by the entries of the playlist (`0x8D6B22` reads it: `#EXTM3U`, `[playlist]` or plain lines) and
+  inserts them as they are (`0x4580E0`). Existence is checked only for the playlist file itself (`0x8D58EF`).
+- Calls to `0x919E96` in the radio code: `0x8D3DD0`, `0x8D3EA9`, `0x8D3F04`, `0x8D3F68`, `0x8D409A`, `0x8D41B2`,
+  `0x8D58EF` (all `push path; call; pop`). The plugin redirects these seven calls only.
+- MPEG decoder (`CMpegBase`, Open `0xA66BEF`, feed `0x94A079`, decode `0x94A0E4`) works on memory buffers. The MP3
+  reader (vtable `0xAD4ED8`, size 0x1104, constructor `0x94A4D8`) has the path in a cRZString at +0x10D4 and an
+  embedded cRZFile at +0x20 (vtable `0xABFED0`, 33 slots with the scalar deleting destructor `0x81D150`). Slot 3
+  `0x94AEAE` sets the path and calls slot 7 `0x94AC88` (Open: checks the `.mp3` extension, then `SetPath` slot 28
+  and `Open(1, 2, 1)` slot 3 on the cRZFile; reads with slot 14 and `Length` slot 7). Slot 2 `0x94A5C0` is Release
+  (count at +4, deletes through slot 21). Slot 5 `0x94A977` opens from a resource key but only reads a path from it:
+  the game cannot stream MP3 bytes from a DBPF record by itself.
+- Plugin: in reader slot 7, for a virtual path, the embedded cRZFile gets a copy of `0xABFED0` whose Open, IsOpen,
+  Close, Position, Length, Seek*, Read, ReadWithCount and Exists serve the song from memory (state per object,
+  under a lock); slot 2 restores the original vtable before the reader is deleted.
+- Station Refresh (slot 16, `0x8D3960`) scans the music folder (+0x84), `DJ\` (+0xA0), `Commercials\` (+0xBC)
+  and `Jingle\` (+0xD8) into the lists +0x98 / +0xB4 / +0xD0 / +0xEC, then calls slot 25 (`0x8D5827`) on each
+  (folder, list) pair, so a playlist works in every one of them. The station tick (`0x8D2CFD`) picks the next
+  segment from its format: music, DJ (type 1, 50 % at its turn), commercials (type 2, 10 %), jingles (type 3, 10 %). The
+  plugin writes the DJ, jingle and commercial playlists of a pack in hidden `DJ\`, `Jingle\` and `Commercials\`
+  subfolders.
+- The chances are `cmp edx, imm8` after `rand() % 100` in the tick: music again `0x8D2D74` (75), DJ `0x8D2DCB`
+  (50), commercial `0x8D2DF2` (10), jingle `0x8D2E15` (10). Segment types in PlayNext `0x8D4127`: 1 = DJ (list
+  +0xB4, folder +0xA0), 2 = commercials (+0xD0, folder +0xBC `[0xB16044]`), 3 = jingles (+0xEC, folder +0xD8
+  `[0xB16054]`). The plugin writes `DJChance`, `JingleChance` and
+  `CommercialChance` into the last three immediates.
+- Pause between songs: when the stream stops, the tick sets +0x24 and starts a stopwatch (+0x28, `0x88FF0A` /
+  `0x8905C4`); the next segment is chosen only when the elapsed time (`0x890198`) reaches 4000 ms
+  (`cmp eax, 0FA0h; jb` at `0x8D2D45`). The plugin writes `SongGap` into that immediate.
+- Reorder (`0x8D4317`) sorts only the music list (+0x98 with folder +0x84); the DJ, jingle and commercial lists
+  keep the folder order. The plugin logs the size of the four lists when the music list is sorted
+  (`Station '<id>' lists: …`) and writes `MusicChance` into the 75 at `0x8D2D74`.
+- Clip folders: the loader (`0x8D49F8`) builds the DJ folder (+0xA0) as `<station>\` + `[0xB16050]` ("DJ\") and
+  then appends a language folder: service slot 18 (`0x8D3D33`, language name from `radio+0x64` slot 15, plus "\")
+  for index 0 is used when there is only one language or when that folder has audio (service slot 17 `0x8D3D5D`,
+  pattern `[0xB16064]`); otherwise index 1 if cIGZRadio option 3 allows it, else nothing. Commercials (+0xBC) and
+  jingles (+0xD8) are built the same way. The plugin therefore reads the three folders from the loaded station
+  (`RadioHook::GetClipFolders`) and writes the pack's clip playlists there; a playlist in the plain `DJ\` folder is
+  not read (first test: 0 DJ, 0 commercials).
+- Commercials are shared: their folder (+0xBC) is built from the loader's base folder (`[ebp+0x14]`, the radio
+  folder, here `085-radio-stations\`) and not from the station folder, so all the custom stations read
+  `085-radio-stations\Commercials\<language>\`. The plugin merges the commercials of every pack there.
+- A station plays a kind of clip only if station slot 20 (`0x8D2EB0`) is true: the list is not empty and cIGZRadio
+  slot 26 GetOption (`0x8D2BA3`) is true for 0 (DJ, byte +0x30), 1 (commercials, +0x31) or 2 (jingles). GetOption
+  knows only 0, 1 and 3 (+0x32, language fallback), so jingles never play in the game; the options come from the
+  game's settings (ReadSettings, slot 35) and are normally off. The plugin replaces slot 26: indexes 0-2 are true
+  unless the matching chance is 0, index 3 keeps the game's value.
+- PlayNext (`0x8D4127`) checks existence only for music (type 0: the entry is used as it is if it exists, else the
+  folder is put in front). For DJ, commercials and jingles it always builds `<clip folder> + <entry>`, so an
+  absolute playlist entry becomes `...\DJ\English\C:\...\x.sc4radio\<instance>\<name>`. The plugin resolves a pack
+  path wherever it starts after a folder separator.
+- The radio's OnTick (service slot 10 `0x8D365B` → cIGZRadio slot 5 `0x8D30D1`) calls the current station's slot 5
+  (`0x8D2CFD`) on every tick while the radio is on.
