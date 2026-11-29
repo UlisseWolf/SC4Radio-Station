@@ -77,6 +77,12 @@ namespace RadioHook
 	// plays the next one. Returns false if the code is not the expected one.
 	bool SetSongGap(int milliseconds);
 
+	// Folders the game reads a station's DJ announcements, jingles and
+	// commercials from (station +0xA0 / +0xBC / +0xD8). The loader builds them
+	// as <station>\DJ\ + a language folder, so they are read from the station
+	// after it is loaded.
+	bool GetClipFolders(uint32_t index, std::string folders[3]);
+
 	// Adds the stations in <dir>\<station>\ (audio files directly in the
 	// station folder, a *.id file for the name) after the game's own stations,
 	// using the game's loader. Returns the number of stations added.

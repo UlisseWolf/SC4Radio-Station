@@ -251,6 +251,41 @@ namespace
 		return ok;
 	}
 
+	// Deletes a hidden playlist and, if given, its folder when the plugin
+	// created it (hidden) and it is now empty (RemoveDirectory fails otherwise).
+	void RemovePlaylist(const std::string& playlist, const std::string& folder)
+	{
+		if (GetFileAttributesA(playlist.c_str()) != INVALID_FILE_ATTRIBUTES) {
+			SetFileAttributesA(playlist.c_str(), FILE_ATTRIBUTE_NORMAL);
+			DeleteFileA(playlist.c_str());
+		}
+		std::string f = folder;
+		while (!f.empty()) {
+			const DWORD a = GetFileAttributesA(f.c_str());
+			if (a == INVALID_FILE_ATTRIBUTES || !(a & FILE_ATTRIBUTE_DIRECTORY) || !(a & FILE_ATTRIBUTE_HIDDEN)) break;
+			if (!RemoveDirectoryA(f.c_str())) break;
+			// then its parent, if the plugin created it too (DJ\ of DJ\<language>\)
+			if (f.back() == '\\') f.pop_back();
+			const size_t slash = f.find_last_of('\\');
+			if (slash == std::string::npos) break;
+			f.resize(slash + 1);
+		}
+	}
+
+	// Creates a folder and its missing parents, hidden.
+	bool CreateHiddenFolder(const std::string& folder)
+	{
+		std::string path;
+		for (size_t i = 0; i < folder.size(); ++i) {
+			path += folder[i];
+			if ((folder[i] == '\\' || folder[i] == '/' || i + 1 == folder.size()) && path.size() > 3 && GetFileAttributesA(path.c_str()) == INVALID_FILE_ATTRIBUTES) {
+				if (!CreateDirectoryA(path.c_str(), nullptr)) return false;
+				SetFileAttributesA(path.c_str(), FILE_ATTRIBUTE_HIDDEN);
+			}
+		}
+		return GetFileAttributesA(folder.c_str()) != INVALID_FILE_ATTRIBUTES;
+	}
+
 	const Pack* FindPack(const char* path, const char** rest)
 	{
 		if (!path || g_packs.empty()) return nullptr;
@@ -295,33 +330,17 @@ int StationPack::PrepareStation(const std::string& rawDir, const std::string& st
 		g_packs[Lower(pack.path)] = std::move(pack);
 	}
 
+	// The music playlist goes in the station folder. DJ, jingles and commercials
+	// are written by PrepareClips once the game has built their folders; here
+	// only the playlists of the plain DJ\, Jingle\, Commercials\ subfolders
+	// (written by earlier versions) are removed.
+	const std::string musicPlaylist = dir + kPlaylistName;
+	if (counts[0] == 0) RemovePlaylist(musicPlaylist, std::string());
+	else if (!WritePlaylist(musicPlaylist, playlists[0])) {
+		Logger::Write("Station '%s': cannot write %s (error %lu)", stationName.c_str(), musicPlaylist.c_str(), GetLastError());
+	}
 	for (const KindInfo& kind : kKinds) {
-		const int k = static_cast<int>(kind.kind);
-		const std::string folder = dir + kind.folder;
-		const std::string playlistPath = folder + kPlaylistName;
-		if (counts[k] == 0) {
-			if (GetFileAttributesA(playlistPath.c_str()) != INVALID_FILE_ATTRIBUTES) {
-				SetFileAttributesA(playlistPath.c_str(), FILE_ATTRIBUTE_NORMAL);
-				DeleteFileA(playlistPath.c_str());
-			}
-			// A subfolder the plugin created (hidden) goes away once empty; RemoveDirectory fails otherwise.
-			if (*kind.folder) {
-				const DWORD a = GetFileAttributesA(folder.c_str());
-				if (a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY) && (a & FILE_ATTRIBUTE_HIDDEN)) RemoveDirectoryA(folder.c_str());
-			}
-			continue;
-		}
-		if (*kind.folder && GetFileAttributesA(folder.c_str()) == INVALID_FILE_ATTRIBUTES) {
-			// The radio reads DJ, jingles and commercials only from these subfolders.
-			if (!CreateDirectoryA(folder.c_str(), nullptr)) {
-				Logger::Write("Station '%s': cannot create %s (error %lu)", stationName.c_str(), folder.c_str(), GetLastError());
-				continue;
-			}
-			SetFileAttributesA(folder.c_str(), FILE_ATTRIBUTE_HIDDEN);
-		}
-		if (!WritePlaylist(playlistPath, playlists[k])) {
-			Logger::Write("Station '%s': cannot write %s (error %lu)", stationName.c_str(), playlistPath.c_str(), GetLastError());
-		}
+		if (*kind.folder) RemovePlaylist(dir + kind.folder + kPlaylistName, dir + kind.folder);
 	}
 	return counts[0];
 }
@@ -403,4 +422,40 @@ uint64_t StationPack::ModifiedTime(const char* virtualPath)
 	const char* rest = nullptr;
 	const Pack* pack = FindPack(virtualPath, &rest);
 	return pack ? pack->modified : 0;
+}
+
+void StationPack::PrepareClips(const std::string& rawDir, const std::string& stationName, const std::string folders[3])
+{
+	const std::string dir = Lower(WithSlash(rawDir));
+	std::string playlists[3];
+	int counts[3] = {};
+	for (const auto& kv : g_packs) {
+		if (kv.second.stationDir != dir) continue;
+		for (const Song& s : kv.second.songs) {
+			if (s.kind == Kind::Music) continue;
+			const int k = static_cast<int>(s.kind) - 1;
+			playlists[k] += VirtualPath(kv.second, s) + "\r\n";
+			++counts[k];
+		}
+	}
+	const char* labels[3] = { "DJ", "jingles", "commercials" };
+	for (int k = 0; k < 3; ++k) {
+		if (folders[k].empty()) continue;
+		const std::string folder = WithSlash(folders[k]);
+		const std::string playlist = folder + kPlaylistName;
+		if (counts[k] == 0) {
+			RemovePlaylist(playlist, folder);
+			continue;
+		}
+		if (!CreateHiddenFolder(folder)) {
+			Logger::Write("Station '%s': cannot create %s (error %lu)", stationName.c_str(), folder.c_str(), GetLastError());
+			continue;
+		}
+		if (WritePlaylist(playlist, playlists[k])) {
+			Logger::Write("Station '%s': %d %s in %s", stationName.c_str(), counts[k], labels[k], folder.c_str());
+		}
+		else {
+			Logger::Write("Station '%s': cannot write %s (error %lu)", stationName.c_str(), playlist.c_str(), GetLastError());
+		}
+	}
 }

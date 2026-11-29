@@ -190,9 +190,9 @@ the ID3 tags inside the MP3 files.
 
 Nothing is extracted or copied: the songs play straight from the pack. At startup the plugin writes a hidden playlist
 (`_sc4radio-station.m3u`) in the station folder, next to the hidden `.id` file, and keeps it up to date; you never
-edit or share it. DJ, jingles and commercials get the same playlist in hidden `DJ`, `Jingle` and `Commercials`
-subfolders, because the radio reads each kind from its own folder; the plugin creates them only when the pack has
-such clips and removes them when they are no longer needed. A `.dat` file with songs in a station folder works too.
+edit or share it. DJ, jingles and commercials get the same playlist in the folders the game reads them from: the game
+builds them as `DJ\<language>\`, `Jingle\<language>\` and `Commercials\<language>\` inside the station folder,
+so the plugin reads the folders from the loaded station and creates them, hidden, only when the pack has such clips. A `.dat` file with songs in a station folder works too.
 
 The format is a DBPF 1.0 archive with the songs stored uncompressed (see [`src/StationPack.h`](src/StationPack.h)).
 

@@ -653,3 +653,18 @@ bool RadioHook::SetSongGap(int milliseconds)
 	Logger::Write("Song gap: %u ms", value);
 	return true;
 }
+
+bool RadioHook::GetClipFolders(uint32_t index, std::string folders[3])
+{
+	if (!g_ready || index >= GetStationCount()) return false;
+	char* station = static_cast<char*>(Slot<GetStationByIndexFn>(kSlotGetStationByIndex)(g_radio, nullptr, index));
+	if (!station || *reinterpret_cast<uintptr_t*>(station) != kStationVTable) return false;
+	const size_t offsets[3] = { 0xA0, 0xBC, 0xD8 }; // cRZString: +4 begin, +8 end
+	for (int i = 0; i < 3; ++i) {
+		const char* begin = *reinterpret_cast<const char* const*>(station + offsets[i] + 4);
+		const char* end = *reinterpret_cast<const char* const*>(station + offsets[i] + 8);
+		if (!begin || end < begin || end - begin > 1024) return false;
+		folders[i].assign(begin, end);
+	}
+	return true;
+}

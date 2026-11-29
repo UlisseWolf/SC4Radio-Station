@@ -145,6 +145,8 @@ public:
 			Logger::Write("Custom stations in %s: %d found, %d loaded", customDir.c_str(), customCount, loaded);
 		}
 
+		StationCatalog::PrepareClipPlaylists();
+
 		if (!RadioHook::InstallHook()) {
 			Logger::Write("Hook installation failed: the mod is disabled.");
 			return true;

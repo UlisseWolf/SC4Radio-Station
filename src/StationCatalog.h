@@ -29,6 +29,10 @@ namespace StationCatalog
 	// Stations currently loaded by the game, in radio order.
 	std::vector<StationInfo> List();
 
+	// Writes the DJ, jingle and commercial playlists of the loaded stations
+	// that have a pack (call after the game has loaded the custom stations).
+	void PrepareClipPlaylists();
+
 	// Prepares the logo of every loaded station (see StationLogo).
 	void PrepareLogos();
 

@@ -237,3 +237,10 @@ pointer. It checks the first bytes of `0x4F2230` and `0x4F22C0` before using the
 - Reorder (`0x8D4317`) sorts only the music list (+0x98 with folder +0x84); the DJ, jingle and commercial lists
   keep the folder order. The plugin logs the size of the four lists when the music list is sorted
   (`Station '<id>' lists: …`) and writes `MusicChance` into the 75 at `0x8D2D74`.
+- Clip folders: the loader (`0x8D49F8`) builds the DJ folder (+0xA0) as `<station>\` + `[0xB16050]` ("DJ\") and
+  then appends a language folder: service slot 18 (`0x8D3D33`, language name from `radio+0x64` slot 15, plus "\")
+  for index 0 is used when there is only one language or when that folder has audio (service slot 17 `0x8D3D5D`,
+  pattern `[0xB16064]`); otherwise index 1 if cIGZRadio option 3 allows it, else nothing. Jingles (+0xBC) and
+  commercials (+0xD8) are built the same way. The plugin therefore reads the three folders from the loaded station
+  (`RadioHook::GetClipFolders`) and writes the pack's clip playlists there; a playlist in the plain `DJ\` folder is
+  not read (first test: 0 DJ, 0 commercials).

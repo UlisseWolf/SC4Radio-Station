@@ -19,8 +19,8 @@
 //
 // The plugin writes these paths in hidden playlists, which the radio reads
 // like any .m3u playlist: the music in the station folder, the DJ, jingle and
-// commercial clips in hidden DJ\, Jingle\ and Commercials\ subfolders
-// (created when needed, since the radio reads each kind from its folder); Mp3Bridge answers the radio's
+// commercial clips in the folders the game built for them when it loaded the
+// station (<station>\DJ\<language>\ ...), created hidden when needed; Mp3Bridge answers the radio's
 // existence checks for them and serves their bytes to the game's MP3 reader.
 #pragma once
 #include <cstdint>
@@ -55,6 +55,11 @@ namespace StationPack
 	// contain songs), registers them and writes or removes the hidden playlist.
 	// Returns the number of songs found.
 	int PrepareStation(const std::string& stationDir, const std::string& stationName);
+
+	// Writes the hidden playlists of the station's DJ announcements, jingles
+	// and commercials in the folders the game reads them from (DJ, jingle,
+	// commercial folder of the loaded station, see RadioHook::GetClipFolders).
+	void PrepareClips(const std::string& stationDir, const std::string& stationName, const std::string folders[3]);
 
 	// True if a station folder has a pack (call PrepareStation first).
 	bool HasPack(const std::string& stationDir);

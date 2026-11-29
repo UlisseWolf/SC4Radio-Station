@@ -241,6 +241,18 @@ bool StationCatalog::Resolve(const std::string& rawText, StationInfo& out)
 	return false;
 }
 
+void StationCatalog::PrepareClipPlaylists()
+{
+	for (const StationInfo& s : List()) {
+		for (const FolderEntry& e : g_folders) {
+			if (!KeyMatches(e.idName, s.key) || !StationPack::HasPack(e.dir)) continue;
+			std::string folders[3];
+			if (RadioHook::GetClipFolders(s.index, folders)) StationPack::PrepareClips(e.dir, e.folder, folders);
+			break;
+		}
+	}
+}
+
 void StationCatalog::PrepareLogos()
 {
 	for (const StationInfo& s : List()) {
