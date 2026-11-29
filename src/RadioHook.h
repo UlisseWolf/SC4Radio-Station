@@ -42,6 +42,7 @@ namespace RadioHook
 	bool GetLastGameRequest(uint32_t& index);
 
 	// Switches immediately (bypasses the lock check).
+	// Switches to a station and starts its next song at once.
 	bool SwitchToStation(uint32_t index);
 	bool PlayNextSong();
 	// File of the song the radio is playing, as passed to the sound system

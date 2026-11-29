@@ -8,6 +8,8 @@ All notable changes to SC4Radio-Station are listed here, newest first. Versions 
 - Station packs: a station folder can hold its songs and logo in one `.sc4radio` file (DBPF) instead of loose MP3
   files. The songs play straight from the pack through the game's MP3 reader: nothing is extracted. New script
   `tools/make_station_dat.py` to create a pack from a station folder.
+- Changing station (dialog, cheats, Automatic) starts the new station's next song at once, instead of waiting for
+  the station's own schedule, which could leave minutes of silence.
 - Song names are compared by their file name only, also for playlist entries with a full path.
 - Detailed log lines for station packs (playlist read by the game, existence checks, MP3 reader) to confirm the
   new feature in game.

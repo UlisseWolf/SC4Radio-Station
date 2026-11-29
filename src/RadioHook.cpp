@@ -426,9 +426,16 @@ bool RadioHook::GetCurrentStation(uint32_t& index)
 bool RadioHook::SwitchToStation(uint32_t index)
 {
 	if (!g_ready || index >= GetStationCount()) return false;
+	uint32_t before = UINT32_MAX;
+	GetCurrentStation(before);
 	g_bypass = true;
 	bool ok = g_origSetStationByIndex(g_radio, nullptr, index);
 	g_bypass = false;
+	// SetStation (0x8D3066) stops the song and activates the new station, but
+	// the station only starts its next song on its own schedule, which can take
+	// minutes. Ask for the next song now (the same message as Skip Song, which
+	// the radio handles after the stop).
+	if (ok && before != index) PlayNextSong();
 	return ok;
 }
 
