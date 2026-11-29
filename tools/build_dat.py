@@ -21,17 +21,19 @@ RESOURCES = [
 # loader expects. Keep in sync with src/Localization.h.
 LTEXT_TYPE = 0x2026960B
 TEXT_GROUP = 0x5AD10C80
-LANGUAGES = {"en": 0, "it": 5}  # offset from TEXT_GROUP: 0 = default (English), Italian = 5
+LANGUAGES = {"en": 0, "de": 4, "it": 5}  # offset from TEXT_GROUP: 0 = default (English), German = 4, Italian = 5
+# German by Andreas Roth.
 TEXTS = {
-    1: {"en": "Station", "it": "Stazione"},
-    2: {"en": "< Station", "it": "< Stazione"},
-    3: {"en": "Station >", "it": "Stazione >"},
-    4: {"en": "Skip Song", "it": "Salta brano"},
-    5: {"en": "Now playing:", "it": "In onda:"},
-    6: {"en": "Automatic (game default)", "it": "Automatica (come nel gioco)"},
+    1: {"en": "Station", "de": "Sender", "it": "Stazione"},
+    2: {"en": "< Station", "de": "< Sender", "it": "< Stazione"},
+    3: {"en": "Station >", "de": "Sender >", "it": "Stazione >"},
+    4: {"en": "Skip Song", "de": "Überspringen", "it": "Salta brano"},
+    5: {"en": "Now playing:", "de": "Derzeit abgespielt:", "it": "In onda:"},
+    6: {"en": "Automatic (game default)", "de": "Automatisch (Standard)", "it": "Automatica (come nel gioco)"},
     7: {"en": "Radio Station|Choose the radio station and set the music and sound volumes.",
+        "de": "Radiosender|Wähle den Radiosender aus und stelle die Musik- und Sound-Lautstärke ein.",
         "it": "Stazione radio|Scegli la stazione radio e regola il volume della musica e degli effetti sonori."},
-    8: {"en": "-", "it": "-"},
+    8: {"en": "-", "de": "-", "it": "-"},
 }
 
 

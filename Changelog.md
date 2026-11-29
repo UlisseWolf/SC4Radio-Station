@@ -3,6 +3,16 @@
 All notable changes to SC4Radio-Station are listed here, newest first. Versions follow
 [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+- German translation of the dialog and the radio button, by Andreas Roth.
+- The Radio Station dialog is 24 pixels wider, so that longer translations fit: the Skip Song button is 110 pixels
+  wide (German "Überspringen" did not fit), and the station list, the song line, the volume sliders and Accept /
+  Cancel are wider too.
+- The music and sound volume rows are 6 pixels lower, centred in their panel.
+- Manual: commercials shared by all custom stations, testing clips with `RadioClip` and `RadioInfo`, clip
+  troubleshooting.
+
 ## 1.1.0
 
 Tested in game: station packs with music, DJ and commercials, instant station change, no pause between songs.

@@ -211,7 +211,7 @@ The dialog follows the language of the game:
 
 - Texts the game already has (*Radio Station*, *Volume*, *Music*, *Sound*, *Accept*, *Cancel*) come from the game's
   own strings, so they appear in whatever language SimCity 4 is installed in.
-- The plugin's other texts are LTEXT resources in `SC4RadioStation.dat`, in English and Italian. A translation is
+- The plugin's other texts are LTEXT resources in `SC4RadioStation.dat`, in English, German and Italian. A translation is
   stored in the English group plus the game's language ID, the same convention as the game's localized strings;
   missing translations fall back to English.
 
@@ -417,6 +417,7 @@ Issues and pull requests are welcome. Please:
   [nsgomez](https://github.com/nsgomez/gzcom-dll): the game interfaces the plugin uses.
 - [ExtendedRadio](https://github.com/AlphaGaming7780/ExtendedRadio) by AlphaGaming7780: the inspiration for custom
   stations and radio controls.
+- Andreas Roth: the German translation.
 - [sc4-seamless-region](https://github.com/caspervg/sc4-seamless-region) by caspervg: the GitHub workflows, and
   [sc4-dll-actions](https://github.com/memo33/sc4-dll-actions) by memo33: the attested release build.
 
