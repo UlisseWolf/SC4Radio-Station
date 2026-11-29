@@ -78,7 +78,7 @@ class Doc(BaseDocTemplate):
         c.setFont("Sans", 9)
         c.setFillColor(BLUE)
         c.drawString(22 * mm, 16 * mm, "github.com/UlisseWolf/SC4Radio-Station")
-        c.drawRightString(w - 22 * mm, 16 * mm, "Manual for plugin version 1.1.2")
+        c.drawRightString(w - 22 * mm, 16 * mm, "Manual for plugin version 1.1.3")
         c.restoreState()
 
     def page(self, c, d):

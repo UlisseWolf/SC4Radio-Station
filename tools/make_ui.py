@@ -66,7 +66,7 @@ def logo_bitmap(id_, r):
             "notify=no transparentbkg=no edgeimage=no >" % (id_, area(r), flags(pbuff="yes"), r[2] - r[0], r[3] - r[1]))
 
 
-def button(id_, r, caption, key=None, alpha="yes"):
+def button(id_, r, caption, key=None, alpha="yes", gutters=(0, 0, 0, 0)):
     # Image: the game's button (SimCity_1.dat {46a006b0,144161eb}) with its
     # magenta colour key turned into real transparency (ui/RadioButton.png):
     # the colour key is only removed when the button is drawn into a pixel
@@ -75,9 +75,9 @@ def button(id_, r, caption, key=None, alpha="yes"):
             'image={46a006b0,%08x} font=GenButton colorfontnormal=(63,73,103) colorfontdisabled=(102,102,102) '
             'colorfonthilited=(63,73,103) colorfontnormalbkg=(0,0,0) colorfontdisabledbkg=(0,0,0) '
             'colorfonthilitedbkg=(0,0,0) toggle=off triggerondown=off showcaption=yes fill=yes autosize=no '
-            'wrapcaption=no shiftcaption=yes tips=no tipsdelay=no tipstimeout=no style=standard gutters=(0,0,0,0) '
+            'wrapcaption=no shiftcaption=yes tips=no tipsdelay=no tipstimeout=no style=standard gutters=(%d,%d,%d,%d) '
             'tiptext="" tipoffsets=(0,0) tipflag=0x01000000 align=center btnclicksnd={ca47efd9,4a5c31d7} >'
-            % (id_, area(r), caption, res(key), flags(alpha=alpha), BUTTON_IMAGE))
+            % ((id_, area(r), caption, res(key), flags(alpha=alpha), BUTTON_IMAGE) + tuple(gutters)))
 
 
 def checkbox(id_, r):
@@ -149,6 +149,9 @@ TXT_ACCEPT = (0x0A554AE8, 0xEA6CD8E7)
 TXT_CANCEL = (0x6A231EAA, 0x6A56B0BB)
 
 
+STATION_GUTTERS = (0, 0, 0, 2)
+
+
 def tree():
     # Every control that sends commands is a direct child of the dialog: a
     # GZWinBMP panel does not pass its children's commands on to the dialog's
@@ -187,9 +190,11 @@ def tree():
             # Previous / next station: the captions say "station" because they do
             # not change the song. "< Station" / "Station >" come from the LTEXT
             # (no angle brackets in the script, which uses them for its tags).
-            button(PREV, at(station_panel, (20, 164, 104, 192)), "Prev Station"),
-            button(NEXT, at(station_panel, (114, 164, 198, 192)), "Next Station"),
-            button(SKIP, at(station_panel, (208, 164, 318, 192)), "Skip Song"),
+            # 28 px tall: a 2 px bottom gutter (left, top, right, bottom) centres the
+            # caption 1 px higher, like on the 30 px Accept / Cancel buttons.
+            button(PREV, at(station_panel, (20, 164, 104, 192)), "Prev Station", gutters=STATION_GUTTERS),
+            button(NEXT, at(station_panel, (114, 164, 198, 192)), "Next Station", gutters=STATION_GUTTERS),
+            button(SKIP, at(station_panel, (208, 164, 318, 192)), "Skip Song", gutters=STATION_GUTTERS),
             checkbox(MUSIC_CHECK, at(volume_panel, (24, 52, 42, 74))),
             slider(MUSIC_SLIDER, at(volume_panel, (172, 54, 326, 72))),
             checkbox(SOUND_CHECK, at(volume_panel, (24, 82, 43, 104))),

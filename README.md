@@ -15,7 +15,7 @@ folder of MP3 files.
 The idea comes from [ExtendedRadio](https://github.com/AlphaGaming7780/ExtendedRadio) for Cities: Skylines II. The
 plugin is built on the [gzcom-dll](https://github.com/SC4SDK/gzcom-dll) SDK.
 
-> **Status:** version 1.1.2, tested in game with SimCity 4 Deluxe 1.1.641 (Steam), station packs included. Bug
+> **Status:** version 1.1.3, tested in game with SimCity 4 Deluxe 1.1.641 (Steam), station packs included. Bug
 > reports are welcome.
 >
 > **New to custom stations?** Read the manual [Creating a Radio Station](docs/Creating-a-Radio-Station.pdf) (PDF).
@@ -79,7 +79,7 @@ plugin is built on the [gzcom-dll](https://github.com/SC4SDK/gzcom-dll) SDK.
    button.
 3. Start the game. `SC4RadioStation.log` appears next to the DLL and lists the stations it found:
    ```
-   SC4Radio-Station 1.1.2
+   SC4Radio-Station 1.1.3
    Station packs (.sc4radio): enabled
    Radio directory: C:\...\SimCity 4 Deluxe Edition\Radio\
    Station 1: 'Mayor' (id kmay)
@@ -363,13 +363,13 @@ To release, merge `staging` into `master`, then tag the merge commit and push th
 
 ```sh
 git checkout master && git merge staging && git push origin master
-git tag v1.1.2 && git push origin v1.1.2
+git tag v1.1.3 && git push origin v1.1.3
 ```
 
 Anyone can check a download:
 
 ```sh
-gh attestation verify SC4RadioStation-v1.1.2-win32.zip --repo UlisseWolf/SC4Radio-Station \
+gh attestation verify SC4RadioStation-v1.1.3-win32.zip --repo UlisseWolf/SC4Radio-Station \
   --deny-self-hosted-runners --signer-repo memo33/sc4-dll-actions \
   --signer-digest c7aa3d2d748a9bd52a573a79f1f6ba78dde6f25f
 ```

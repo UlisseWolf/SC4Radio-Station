@@ -3,6 +3,10 @@
 All notable changes to SC4Radio-Station are listed here, newest first. Versions follow
 [Semantic Versioning](https://semver.org).
 
+## 1.1.3
+
+- The captions of the < Station, Station > and Skip Song buttons are 1 pixel higher, centred in the button.
+
 ## 1.1.2
 
 - A 96 x 96 logo is shown pixel for pixel: the logo now fills the whole 96 x 96 frame (it was fitted into
