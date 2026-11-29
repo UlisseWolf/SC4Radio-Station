@@ -24,7 +24,7 @@ namespace
 	enum RadioSlot : uint32_t
 	{
 		kSlotPlayNextSong = 8,          // bool (bool)
-		kSlotGetCurrentStationIdx = 9,  // bool (uint32_t&)
+		kSlotGetCurrentStationIdx = 10, // bool (uint32_t&) - slot 9 is the char* overload (0x8D3025)
 		kSlotGetStationByIndex = 12,    // cIGZRadioStation* (uint32_t)
 		kSlotSetStationByName = 13,     // bool (const char* name4, intptr_t* fade) -> calls slot 14
 		kSlotSetStationByIndex = 14,    // bool (uint32_t index)
