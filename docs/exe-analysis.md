@@ -119,7 +119,7 @@ pointer. It checks the first bytes of `0x4F2230` and `0x4F22C0` before using the
   `0x856DDBAC / 0x46A006B0 / 0x5AD10C72`, created as a child of `cISC4App::GetMainWindow()` and pulled to the front
   after each region or city init.
 
-## Custom stations (`085-radio-stations`)
+## Custom stations (`085-radio-stations` up to 1.2.0, `.sc4radio` packs below Plugins since 1.3.0)
 
 - The loader `0x8D49F8` builds `<radio dir>` + `[0xB16048]` (`"Stations\"`) as the folder to scan; for each station
   `+0x70` = scanned folder + subfolder + `\`, music folder `+0x84` = `+0x70` + `[0xB1604C]` (`"Music\"`), DJ `+0xA0`
