@@ -13,13 +13,13 @@ None of this has been tested in game yet.
 
 ## cIGZRadio vtable (`0xACC310`)
 
-The order matches the gzcom-dll header, apart from the overload names:
+The order matches the gzcom-dll header, except where MSVC reverses a pair of overloads (`GetCurrentStation`):
 
 | Slot | Address | Method (verified) |
 |---|---|---|
 | 8 | `0x8D312A` → `0x8D2C39` | `PlayNextSong(bool)`: posts `0x6AB1A480` to the audio thread |
-| 9 | `0x8D300B` | `GetCurrentStation(uint32_t& index)` (index at `+0x2C`) |
-| 10 | `0x8D3025` | `GetCurrentStation(char* name4)` |
+| 9 | `0x8D3025` | `GetCurrentStation(char* name4)` |
+| 10 | `0x8D300B` | `GetCurrentStation(uint32_t& index)` (index at `+0x2C`; the game reads it with `vt+0x28` in `0x4EE270`) |
 | 11 | `0x8D484A` | `GetStation(const char* name4)` |
 | 12 | `0x8D3048` | `GetStation(uint32_t index)` – station vector at `+0x14..+0x18` |
 | 13 | `0x8D490B` | `SetStation(const char* name4, intptr_t* fade)` → resolves the index and calls **slot 14** through the vtable (`0x8D49D1`) |
