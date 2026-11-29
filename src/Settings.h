@@ -14,7 +14,7 @@ struct Settings
 	// commercial when its turn comes between songs; -1 = the game's value
 	// (50, 10, 10). DJChance / JingleChance / CommercialChance.
 	// Pause between two songs in milliseconds (SongGap); the game waits 4000.
-	int songGapMs = 1000;
+	int songGapMs = 0;
 	int djChance = -1;
 	int jingleChance = -1;
 	int commercialChance = -1;
