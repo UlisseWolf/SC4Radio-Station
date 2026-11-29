@@ -3,6 +3,14 @@
 All notable changes to SC4Radio-Station are listed here, newest first. Versions follow
 [Semantic Versioning](https://semver.org).
 
+## 1.2.0
+
+- The game's own stations get a name and a logo: **Genesis Wave FM** (Region) and **City Hall FM** (Mayor), with
+  original logos built into the DLL (`tools/make_station_logos.py`). `GameStationNames=false` in the INI keeps the
+  folder names and the initials. A logo image in the station folder (or its `Music` subfolder) still wins.
+- `Radio Genesis Wave FM` and `Radio City Hall FM` lock the stations; `Radio Region`, `Radio Mayor`, `Radio krgn` and
+  `Radio kmay` still work, and so does a saved station from an older version.
+
 ## 1.1.3
 
 - The captions of the < Station, Station > and Skip Song buttons are 1 pixel higher, centred in the button.

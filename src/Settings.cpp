@@ -33,6 +33,7 @@ void Settings::Load(const std::string& iniPath)
 	rememberStation = ReadBool("RememberStation", true, iniPath);
 	iconVisible = ReadBool("ShowIcon", true, iniPath);
 	debugCheats = ReadBool("DebugCheats", false, iniPath);
+	gameStationNames = ReadBool("GameStationNames", true, iniPath);
 	char order[32];
 	GetPrivateProfileStringA(kSection, "SongOrder", "track", order, sizeof(order), iniPath.c_str());
 	songOrder = _stricmp(order, "shuffle") == 0 ? SongOrder::Shuffle

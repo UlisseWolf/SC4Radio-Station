@@ -129,6 +129,7 @@ public:
 	{
 		settings.Load(iniPath);
 		RadioController::Init(iniPath, settings.rememberStation);
+		StationCatalog::SetGameStationNames(settings.gameStationNames);
 
 		cIGZFrameWork* framework = RZGetFrameWork();
 		if (!RadioHook::Init(framework)) {

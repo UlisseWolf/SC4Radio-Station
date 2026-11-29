@@ -15,7 +15,7 @@ folder of MP3 files.
 The idea comes from [ExtendedRadio](https://github.com/AlphaGaming7780/ExtendedRadio) for Cities: Skylines II. The
 plugin is built on the [gzcom-dll](https://github.com/SC4SDK/gzcom-dll) SDK.
 
-> **Status:** version 1.1.3, tested in game with SimCity 4 Deluxe 1.1.641 (Steam), station packs included. Bug
+> **Status:** version 1.2.0, tested in game with SimCity 4 Deluxe 1.1.641 (Steam), station packs included. Bug
 > reports are welcome.
 >
 > **New to custom stations?** Read the manual [Creating a Radio Station](docs/Creating-a-Radio-Station.pdf) (PDF).
@@ -79,7 +79,7 @@ plugin is built on the [gzcom-dll](https://github.com/SC4SDK/gzcom-dll) SDK.
    button.
 3. Start the game. `SC4RadioStation.log` appears next to the DLL and lists the stations it found:
    ```
-   SC4Radio-Station 1.1.3
+   SC4Radio-Station 1.2.0
    Station packs (.sc4radio): enabled
    Radio directory: C:\...\SimCity 4 Deluxe Edition\Radio\
    Station 1: 'Mayor' (id kmay)
@@ -155,8 +155,8 @@ Plugins\085-radio-stations\
 - **Logo:** `logo.png`, or else the first `.png`, `.jpg`, `.jpeg`, `.bmp` or `.gif` image in the station folder. Any
   size works: it is fitted into a 96 × 96 square, keeping its proportions; a 96 × 96 image is shown pixel for pixel.
   For the game's own stations the logo can also be in their `Music` subfolder (`Radio\Stations\Mayor\Music\`).
-  Without an image, the plugin draws a logo with the station's initials; the game's Region and Mayor stations get one
-  too.
+  The game's Region and Mayor stations are shown as **Genesis Wave FM** and **City Hall FM**, with logos built into
+  the plugin (`GameStationNames`). Without an image, the plugin draws a logo with the station's initials.
 - Restart the game to load new stations.
 - Nothing else is needed. The game identifies stations by a 4-character name read from a `.id` file, so the plugin
   writes a hidden one in each station folder (and renames it if two stations would clash). You never edit it.
@@ -242,18 +242,20 @@ CommercialChance=default
 ShowIcon=true
 IconX=-8
 IconY=8
+GameStationNames=true
 DebugCheats=false
 ```
 
 | Key | Default | Description |
 |---|---|---|
-| `Station` | `auto` | Station locked at startup: folder name or 4-character id; `auto` keeps the game's behaviour. |
+| `Station` | `auto` | Station locked at startup: shown name, folder name or 4-character id; `auto` keeps the game's behaviour. |
 | `RememberStation` | `true` | Saves the station chosen in the dialog or with the cheats to `Station`. |
 | `SongOrder` | `track` | `track`: songs by ID3 track number, else by the number at the start of the file name; `alphabetical`: by file name; `shuffle`: the game's random order. |
 | `SongGap` | `0` | Pause between two songs in milliseconds (0 to 60000). The game waits 4000; `default` restores it. |
 | `MusicChance` | `default` | Chance, 0 to 100 %, that a station plays another song before moving on to its next turn (DJ, jingle, commercial). The game's value is 75; lower it for more frequent clips. |
 | `DJChance`, `JingleChance`, `CommercialChance` | `default` | Chance, 0 to 100 %, that a station plays a DJ announcement, a jingle or a commercial when its turn comes between songs. `default` keeps the game's values: 50, 10 and 10. 0 = never, 100 = every time. |
 | `ShowIcon` | `true` | Shows the radio button over the game window. |
+| `GameStationNames` | `true` | Shows the game's Region and Mayor stations as **Genesis Wave FM** and **City Hall FM**, with their own logos (built into the DLL). `false` keeps the folder names and the initials. |
 | `DebugCheats` | `false` | Enables the debug commands `RadioClip` and `RadioInfo`. |
 | `IconX`, `IconY` | `-8`, `8` | Button position in pixels from the left / top edge of the game window; a negative value is measured from the right / bottom edge. |
 
@@ -363,13 +365,13 @@ To release, merge `staging` into `master`, then tag the merge commit and push th
 
 ```sh
 git checkout master && git merge staging && git push origin master
-git tag v1.1.3 && git push origin v1.1.3
+git tag v1.2.0 && git push origin v1.2.0
 ```
 
 Anyone can check a download:
 
 ```sh
-gh attestation verify SC4RadioStation-v1.1.3-win32.zip --repo UlisseWolf/SC4Radio-Station \
+gh attestation verify SC4RadioStation-v1.2.0-win32.zip --repo UlisseWolf/SC4Radio-Station \
   --deny-self-hosted-runners --signer-repo memo33/sc4-dll-actions \
   --signer-digest c7aa3d2d748a9bd52a573a79f1f6ba78dde6f25f
 ```

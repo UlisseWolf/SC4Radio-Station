@@ -2,6 +2,7 @@
 #include "Logger.h"
 #include "StationLogo.h"
 #include "StationPack.h"
+#include "Resources.h"
 #include <windows.h>
 #include <algorithm>
 #include <cctype>
@@ -15,9 +16,43 @@ namespace
 		std::string folder;
 		std::string idName; // basename of the *.id file, the game uses its first 4 chars
 		std::string dir;    // full path with a trailing backslash
+		bool game = false;  // one of the game's own stations (<SC4>\Radio\Stations)
 	};
 
 	std::vector<FolderEntry> g_folders;
+	bool g_gameStationNames = true;
+
+	// The game's two stations, with the names and logos SC4Radio-Station gives them
+	// (logos built into the DLL, see src/Resources.rc and tools/make_station_logos.py).
+	struct GameStation { const char* key; const char* name; int logoResource; };
+	constexpr GameStation kGameStations[] = {
+		{ "krgn", "Genesis Wave FM", IDR_LOGO_GENESIS_WAVE },
+		{ "kmay", "City Hall FM", IDR_LOGO_CITY_HALL },
+	};
+
+	const GameStation* FindGameStation(const StationInfo& s)
+	{
+		if (!s.game) return nullptr;
+		for (const GameStation& g : kGameStations) {
+			if (std::memcmp(s.key.c, g.key, 4) == 0) return &g;
+		}
+		return nullptr;
+	}
+
+	// Bytes of a PNG built into the DLL (RCDATA), empty if missing.
+	std::vector<uint8_t> ResourceBytes(int id)
+	{
+		HMODULE module = nullptr;
+		GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+			reinterpret_cast<LPCSTR>(&ResourceBytes), &module);
+		HRSRC info = module ? FindResourceA(module, MAKEINTRESOURCEA(id), MAKEINTRESOURCEA(10)) : nullptr; // RT_RCDATA
+		HGLOBAL data = info ? LoadResource(module, info) : nullptr;
+		const void* bytes = data ? LockResource(data) : nullptr;
+		const DWORD size = info ? SizeofResource(module, info) : 0;
+		if (!bytes || size == 0) return {};
+		const uint8_t* p = static_cast<const uint8_t*>(bytes);
+		return std::vector<uint8_t>(p, p + size);
+	}
 
 	std::string Lower(std::string s)
 	{
@@ -114,6 +149,9 @@ namespace
 
 std::string StationInfo::DisplayName() const
 {
+	if (g_gameStationNames) {
+		if (const GameStation* g = FindGameStation(*this)) return g->name;
+	}
 	if (!folder.empty()) return folder;
 	std::string k = key.Str();
 	k.erase(std::find(k.begin(), k.end(), '\0'), k.end());
@@ -132,7 +170,7 @@ int StationCatalog::Scan(const std::string& gameRadioDir, const std::string& cus
 		if (id.empty()) continue;
 		id = id.substr(0, id.size() - 3);
 		usedKeys.insert(Lower(id.substr(0, 4)));
-		g_folders.push_back({ folder, id, gameStations + folder + "\\" });
+		g_folders.push_back({ folder, id, gameStations + folder + "\\", true });
 	}
 
 	// Custom stations: <Plugins>\085-radio-stations\<station>\*.mp3
@@ -197,6 +235,7 @@ std::vector<StationInfo> StationCatalog::List()
 		for (const FolderEntry& e : g_folders) {
 			if (KeyMatches(e.idName, info.key)) {
 				info.folder = e.folder;
+				info.game = e.game;
 				break;
 			}
 		}
@@ -222,7 +261,7 @@ bool StationCatalog::Resolve(const std::string& rawText, StationInfo& out)
 
 	const std::string wanted = Lower(text);
 	for (const StationInfo& s : stations) {
-		if (Lower(s.folder) == wanted) { out = s; return true; }
+		if (Lower(s.DisplayName()) == wanted || Lower(s.folder) == wanted) { out = s; return true; }
 	}
 	for (const StationInfo& s : stations) {
 		std::string k = s.key.Str();
@@ -262,6 +301,11 @@ void StationCatalog::PrepareClipPlaylists()
 	StationPack::PrepareClips(stations);
 }
 
+void StationCatalog::SetGameStationNames(bool enabled)
+{
+	g_gameStationNames = enabled;
+}
+
 void StationCatalog::PrepareLogos()
 {
 	for (const StationInfo& s : List()) {
@@ -272,6 +316,12 @@ void StationCatalog::PrepareLogos()
 				image = StationLogo::FindImage(e.dir);
 				if (image.empty() && StationPack::HasPack(e.dir)) packLogo = StationPack::LogoBytes(e.dir);
 				break;
+			}
+		}
+		if (image.empty() && packLogo.empty() && g_gameStationNames) {
+			if (const GameStation* g = FindGameStation(s)) {
+				packLogo = ResourceBytes(g->logoResource);
+				Logger::Write(packLogo.empty() ? "Station '%s': built-in logo missing" : "Station '%s': built-in logo", s.DisplayName().c_str());
 			}
 		}
 		if (!image.empty()) Logger::Write("Station '%s': logo %s", s.DisplayName().c_str(), image.c_str());

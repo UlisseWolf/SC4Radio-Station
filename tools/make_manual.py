@@ -78,7 +78,7 @@ class Doc(BaseDocTemplate):
         c.setFont("Sans", 9)
         c.setFillColor(BLUE)
         c.drawString(22 * mm, 16 * mm, "github.com/UlisseWolf/SC4Radio-Station")
-        c.drawRightString(w - 22 * mm, 16 * mm, "Manual for plugin version 1.1.3")
+        c.drawRightString(w - 22 * mm, 16 * mm, "Manual for plugin version 1.2.0")
         c.restoreState()
 
     def page(self, c, d):
@@ -364,8 +364,10 @@ def build(out, screenshot):
                 ", " + C(".bmp") + " or " + C(".gif") + ". An album cover " + C("cover.jpg") + " works.",
                 "For the game's own stations, the same search in their " + C("Music") + " subfolder ("
                 + C("Radio\\Stations\\Mayor\\Music\\") + ", " + C("Radio\\Stations\\Region\\Music\\") + ").",
-                "Otherwise the plugin draws a logo with the station's initials. The game's Region and Mayor "
-                "stations get one too."])
+                "For the game's Region and Mayor stations, shown as <b>Genesis Wave FM</b> and <b>City Hall "
+                "FM</b>, the logos built into the plugin (" + C("GameStationNames=false") + " in the INI keeps "
+                "the names Region and Mayor).",
+                "Otherwise the plugin draws a logo with the station's initials."])
     s += [P("Making a good logo", h2)]
     s += bullets(["Use a <b>square</b> image. Any size works, because the image is scaled to fit 96 × 96 keeping "
                   "its proportions. A 96 × 96 image is shown pixel for pixel, the sharpest result; larger images "
