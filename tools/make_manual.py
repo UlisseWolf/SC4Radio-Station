@@ -420,7 +420,7 @@ def build(out, screenshot):
           P("At each start the plugin writes " + C("SC4RadioStation.log") + " next to the DLL. For a working "
             "station you should find lines like these:", lead),
           codeblock("Station 'Jazz FM': C:\\Users\\...\\Plugins\\160-radio-stations\\Jazz FM\\Jazz FM.sc4radio\n"
-                    "Custom stations in C:\\...\\Plugins\\160-radio-stations\\: 1 found, 1 loaded\n"
+                    "Custom stations in 160-radio-stations\\ and 150-mods\\ (sc4pac): 1 found, 1 loaded\n"
                     "Station 3: 'Jazz FM' (id jazz)\n"
                     "Song order: track"),
           P("Station controls", h2),
