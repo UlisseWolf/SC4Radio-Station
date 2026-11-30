@@ -78,6 +78,20 @@ namespace
 		return name;
 	}
 
+	// A station name usable as a display name and in log lines: no path or
+	// control characters, no trailing dots or spaces. (SafeName is for song file
+	// names: it adds ".mp3".)
+	std::string StationNameText(std::string name)
+	{
+		for (char& c : name) {
+			if (c == '\\' || c == '/' || c == ':' || c == '*' || c == '?' || c == '"' || c == '<' || c == '>' || c == '|' ||
+				static_cast<unsigned char>(c) < 32) c = '_';
+		}
+		while (!name.empty() && (name.back() == ' ' || name.back() == '.')) name.pop_back();
+		while (!name.empty() && name.front() == ' ') name.erase(0, 1);
+		return name;
+	}
+
 	bool ReadAt(HANDLE file, uint32_t offset, void* out, uint32_t size)
 	{
 		LARGE_INTEGER pos;
@@ -175,7 +189,7 @@ namespace
 					if (!ReadAt(file, e.offset, &text[0], e.size)) continue;
 					if (text.size() >= 3 && static_cast<unsigned char>(text[0]) == 0xEF) text.erase(0, 3); // BOM
 					while (!text.empty() && (text.back() == '\n' || text.back() == '\r' || text.back() == ' ' || text.back() == '\0')) text.pop_back();
-					pack.stationName = SafeName(Utf8ToAnsi(text));
+					pack.stationName = StationNameText(Utf8ToAnsi(text));
 				}
 				else if (e.type == StationPack::kTypeLogo && e.group == StationPack::kGroup && e.size > 0 && pack.logoSize == 0) {
 					pack.logoOffset = e.offset;
