@@ -149,7 +149,8 @@ public:
 		// Always: it also drops the stations added to the game's Radio folder.
 		const int loaded = RadioHook::LoadStationsFrom(StationCatalog::LoaderDirs());
 		if (customCount > 0) {
-			Logger::Write("Custom stations in %s%s\\: %d found, %d loaded", pluginsDir.c_str(), StationCatalog::kStationsFolderName, customCount, loaded);
+			Logger::Write("Custom stations in %s\\ and %s\\ (sc4pac): %d found, %d loaded", StationCatalog::kStationsFolderName,
+				StationCatalog::kSc4pacModsFolderName, customCount, loaded);
 		}
 		else {
 			Logger::Write("No custom stations: put each .sc4radio pack in its own folder of %s%s\\", pluginsDir.c_str(), StationCatalog::kStationsFolderName);
