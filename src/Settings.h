@@ -16,6 +16,7 @@ struct Settings
 	// Pause between two songs in milliseconds (SongGap); the game waits 4000.
 	int songGapMs = 0;
 	bool debugCheats = false; // DebugCheats: RadioClip and RadioInfo
+	bool debugLog = false;    // DebugLog: detailed log for bug reports
 	bool gameStationNames = true; // GameStationNames: Region / Mayor as Genesis Wave FM / City Hall FM
 	int musicChance = -1; // MusicChance: another song before the next turn (game: 75)
 	int djChance = -1;

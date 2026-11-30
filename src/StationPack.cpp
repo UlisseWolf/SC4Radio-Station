@@ -520,7 +520,7 @@ void StationPack::PrepareClips(const std::vector<ClipFolders>& stations)
 			Logger::Write("Station packs: cannot create %s (error %lu)", t.folder.c_str(), GetLastError());
 			continue;
 		}
-		if (WritePlaylist(playlist, t.playlist)) Logger::Write("Station packs: %d %s in %s (%s)", t.count, labels[t.kind], t.folder.c_str(), who.c_str());
+		if (WritePlaylist(playlist, t.playlist)) Logger::Debug("Station packs: %d %s in %s (%s)", t.count, labels[t.kind], t.folder.c_str(), who.c_str());
 		else Logger::Write("Station packs: cannot write %s (error %lu)", playlist.c_str(), GetLastError());
 	}
 }

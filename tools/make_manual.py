@@ -419,10 +419,16 @@ def build(out, screenshot):
     s += [P("Reading the log", h2),
           P("At each start the plugin writes " + C("SC4RadioStation.log") + " next to the DLL. For a working "
             "station you should find lines like these:", lead),
-          codeblock("Station 'Jazz FM': C:\\Users\\...\\Plugins\\160-radio-stations\\Jazz FM\\Jazz FM.sc4radio\n"
+          codeblock("Station 'Jazz FM': Jazz FM.sc4radio, 12 songs, 0 DJ, 0 jingles, 0 commercials, logo\n"
                     "Custom stations in 160-radio-stations\\ and 150-mods\\ (sc4pac): 1 found, 1 loaded\n"
                     "Station 3: 'Jazz FM' (id jazz)\n"
-                    "Song order: track"),
+                    "Song order: track\n"
+                    "Station locked: 'Jazz FM'\n"
+                    "Playing '01 - Intro.mp3'"),
+          P("The log is compact: the stations, one line per song played, your choices and any problem. For a bug "
+            "report, set " + C("DebugLog=true") + " in " + C("SC4RadioStation.ini") + " (off by default): the log "
+            "then also records every file the plugin reads from the packs, the playlists the game reads, the "
+            "number of songs and clips of each station and where each logo comes from."),
           P("Station controls", h2),
           table([["Control / command", "Effect"],
                  ["Station list", "Locks a station, or <i>Automatic</i> for the game's behaviour."],
@@ -441,8 +447,10 @@ def build(out, screenshot):
                   "on with its songs."],
                  [C("RadioInfo"), "Shows the current station, the song, how many songs, DJ clips, jingles and "
                   "commercials the station has, the song gap and the chances. Also written to the log."]], [58, 108]),
-          P("The log also lists the clips of each station when the radio starts:", lead),
+          P("The log names the clip that plays; with " + C("DebugLog=true") + " it also lists the clips of each "
+            "station:", lead),
           codeblock("Station 'auto' lists: 12 songs, 1 DJ, 0 jingles, 1 commercials\n"
+                    "Playing 'Notiziario traffico.mp3'\n"
                     "Debug: RadioClip commercial"),
           box("To shorten the wait without the cheats, lower " + C("MusicChance") + " and raise " + C("DJChance") +
               ", " + C("JingleChance") + " and " + C("CommercialChance") + " (100 = every time). Put "

@@ -273,6 +273,7 @@ IconX=-8
 IconY=8
 GameStationNames=true
 DebugCheats=false
+DebugLog=false
 ```
 
 | Key | Default | Description |
@@ -286,6 +287,7 @@ DebugCheats=false
 | `ShowIcon` | `true` | Shows the radio button over the game window. |
 | `GameStationNames` | `true` | Shows the game's Region and Mayor stations as **Genesis Wave FM** and **City Hall FM**, with their own logos (built into the DLL). `false` keeps the folder names and the initials. |
 | `DebugCheats` | `false` | Enables the debug commands `RadioClip` and `RadioInfo`. |
+| `DebugLog` | `false` | Detailed log for bug reports: every file access of the station packs, the playlists the game reads, list sizes and logo sources. Off, the log lists the stations, the songs played (`Playing '…'`) and any problem. |
 | `IconX`, `IconY` | `-8`, `8` | Button position in pixels from the left / top edge of the game window; a negative value is measured from the right / bottom edge. |
 
 ## How it works

@@ -254,7 +254,7 @@ namespace
 			std::transform(lower.begin(), lower.end(), lower.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
 			const bool virt = StationPack::IsVirtual(first.c_str());
 			if ((virt || lower.find(".sc4radio") != std::string::npos || lower.find(".dat\\") != std::string::npos) && logged.insert(first).second) {
-				Logger::Write("Pack playlist read by the game: %u entries, first '%s'%s", static_cast<unsigned>(entries.size()), first.c_str(),
+				Logger::Debug("Pack playlist read by the game: %u entries, first '%s'%s", static_cast<unsigned>(entries.size()), first.c_str(),
 					virt ? "" : " (NOT a known pack path)");
 			}
 		}
@@ -323,7 +323,7 @@ namespace
 		logged[station] = now;
 		char name[5] = {};
 		reinterpret_cast<GetName4Fn>(kStationGetName4Addr)(station, nullptr, name);
-		Logger::Write("Station '%.4s' lists: %u songs, %u DJ, %u jingles, %u commercials", name,
+		Logger::Debug("Station '%.4s' lists: %u songs, %u DJ, %u jingles, %u commercials", name,
 			static_cast<unsigned>(counts[0]), static_cast<unsigned>(counts[1]), static_cast<unsigned>(counts[2]), static_cast<unsigned>(counts[3]));
 	}
 
@@ -352,7 +352,7 @@ namespace
 				if (locked != index) {
 					RadioHook::StationKey requested{};
 					RadioHook::GetStationKey(index, requested);
-					Logger::Write("Game requested station '%s' -> keeping '%s'", requested.Str().c_str(), g_lock.Str().c_str());
+					Logger::Debug("Game requested station '%s' -> keeping '%s'", requested.Str().c_str(), g_lock.Str().c_str());
 				}
 				index = locked;
 			}

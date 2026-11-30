@@ -128,6 +128,8 @@ public:
 	bool PostAppInit() override
 	{
 		settings.Load(iniPath);
+		Logger::SetDebug(settings.debugLog);
+		if (settings.debugLog) Logger::Write("Debug log: on (DebugLog=true)");
 		RadioController::Init(iniPath, settings.rememberStation);
 		StationCatalog::SetGameStationNames(settings.gameStationNames);
 
@@ -142,7 +144,7 @@ public:
 
 		std::string radioDir = RadioHook::GetRadioDirectory();
 		if (radioDir.empty()) radioDir = ExeDirectory() + "Radio\\";
-		Logger::Write("Radio directory: %s", radioDir.c_str());
+		Logger::Debug("Radio directory: %s", radioDir.c_str());
 
 		const std::string pluginsDir = UserPluginDirectory();
 		const int customCount = StationCatalog::Scan(radioDir, pluginsDir);

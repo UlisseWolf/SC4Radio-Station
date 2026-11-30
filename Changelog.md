@@ -24,6 +24,9 @@ All notable changes to SC4Radio-Station are listed here, newest first. Versions 
 - **Each station has its own commercials**: every custom station reads `<station>\Commercials\<language>\` instead
   of the folder the game shares between all custom stations; the old shared playlist is removed.
 - `make_station_dat.py` writes `dist\<Station>\<Station>.sc4radio`.
+- **Compact log**: by default the log lists the stations, one `Playing '<file>'` line per song from a pack, the
+  station choices, `Skip song` and any problem. `DebugLog=true` in the INI (off by default) adds the details for bug
+  reports: every file access of the station packs, the playlists the game reads, list sizes, logo sources.
 - Manual rewritten for packs: quick start, where stations live, making the pack, sharing by hand and with sc4pac.
 
 ## 1.2.0

@@ -300,7 +300,7 @@ int StationCatalog::Scan(const std::string& gameRadioDir, const std::string& plu
 		}
 		const std::string id = EnsureId(stationDir, name, usedKeys);
 		if (id.empty()) continue;
-		Logger::Write("Station '%s': %s%s", name.c_str(), stationDir.c_str(), packFile.c_str());
+		Logger::Debug("Station '%s': %s%s", name.c_str(), stationDir.c_str(), packFile.c_str());
 		g_folders.push_back({ name, id, stationDir });
 		stationDirs.insert(Lower(stationDir));
 		bases.insert(ParentFolder(stationDir));
@@ -441,10 +441,11 @@ void StationCatalog::PrepareLogos()
 		if (image.empty() && packLogo.empty() && g_gameStationNames) {
 			if (const GameStation* g = FindGameStation(s)) {
 				packLogo = ResourceBytes(g->logoResource);
-				Logger::Write(packLogo.empty() ? "Station '%s': built-in logo missing" : "Station '%s': built-in logo", s.DisplayName().c_str());
+				if (packLogo.empty()) Logger::Write("Station '%s': built-in logo missing", s.DisplayName().c_str());
+				else Logger::Debug("Station '%s': built-in logo", s.DisplayName().c_str());
 			}
 		}
-		if (!image.empty()) Logger::Write("Station '%s': logo %s", s.DisplayName().c_str(), image.c_str());
+		if (!image.empty()) Logger::Debug("Station '%s': logo %s", s.DisplayName().c_str(), image.c_str());
 		StationLogo::Prepare(s.key.Str(), image, s.DisplayName(), packLogo.empty() ? nullptr : &packLogo);
 	}
 }
