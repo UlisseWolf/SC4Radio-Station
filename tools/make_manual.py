@@ -153,7 +153,8 @@ def build(out, screenshot):
     # 1
     s += [P("1. Introduction", h1),
           P("SimCity 4 normally chooses the music for you: the <i>Region</i> station plays in the region view and the "
-            "<i>Mayor</i> station in a city. The SC4Radio-Station plugin lets you pick the station yourself and "
+            "<i>Mayor</i> station in a city (the plugin shows them as <b>Genesis Wave FM</b> and <b>City Hall FM</b>). "
+            "The SC4Radio-Station plugin lets you pick the station yourself and "
             "adds any number of <b>custom stations</b>. A custom station is <b>one file</b>, a station pack with the "
             "extension " + C(".sc4radio") + ", made from a folder of MP3 files: no INI, DAT or ID file to write. "
             "It can be installed by hand or with sc4pac. The station appears "
@@ -186,7 +187,8 @@ def build(out, screenshot):
                 + C("C:\\Music\\Jazz FM") + ", and copy your MP3 files directly into it.",
                 "Optional: copy a square image into the same folder and name it " + C("logo.png") + ".",
                 "Make the station pack: run " + C('python make_station_dat.py "C:\\Music\\Jazz FM"') + " (the "
-                "script is in the plugin's download), or use <b>RADIO PACK...</b> in SC4 Modding Suite. You get "
+                "script is in the plugin's download), or use <b>NEW FROM FOLDER...</b> in the <i>Radio Station</i> editor "
+                "of SC4 Modding Suite. You get "
                 + C("dist\\Jazz FM\\Jazz FM.sc4radio") + ".",
                 "Copy the " + C("Jazz FM") + " folder with the pack into "
                 + C("Documents\\SimCity 4\\Plugins\\160-radio-stations") + " (the plugin creates this folder at "
@@ -505,9 +507,20 @@ def build(out, screenshot):
           P("It writes " + C("dist\\Jazz FM\\Jazz FM.sc4radio") + " and prints how many songs, clips and which "
             "logo it stored. Add " + C("--out <folder>") + " to write it elsewhere."),
           P("With SC4 Modding Suite", h2),
-          P("<b>RADIO PACK...</b> in the main toolbar makes the same pack from a folder and opens it: you can "
-            "listen to the songs, check titles and lengths, add MP3 files later (<b>ADD MP3...</b>), change the "
-            "logo (<b>SET LOGO...</b>, resized to 256 × 256) or the station name."),
+          P("Every station pack command is in the <b>Radio Station</b> editor (the EDITOR row); a " + C(".sc4radio")
+            + " file opens there directly, and the entry list shows only the pack's entries."),
+          table([["Command", "What it does"],
+                 ["<b>NEW FROM FOLDER...</b>", "Makes the same pack as the script from a folder, and opens it."],
+                 ["<b>ADD SONGS...</b>" + "<br/>" + "<b>ADD DJ...</b>" + "<br/>" + "<b>ADD JINGLES...</b>" + "<br/>"
+                  + "<b>ADD COMMERCIALS...</b>", "Adds MP3 files of that kind, with their file names in the pack."],
+                 ["<b>SET LOGO...</b>", "Sets or replaces the logo, resized to 256 × 256 (never cropped)."],
+                 ["<b>STATION NAME</b>" + " + " + "<b>APPLY</b>", "The name shown in the game, wherever the pack is installed."],
+                 ["<b>CLEAN SONG LIST</b>", "Removes the names of songs you deleted from the pack."],
+                 ["<b>CHECK PACK</b>", "Counts songs and clips and reports anything that would stop a song or a clip "
+                                   "from playing."]], [48, 118]),
+          P("Select a song to see its title, artist, track and length, and press <b>PLAY</b> to listen. "
+            "A station can also be built from scratch: NEW, <i>Radio Station</i> editor, the ADD buttons, "
+            "SET LOGO..., the station name, then SAVE AS " + C("<Station>.sc4radio") + "."),
           P("How it works", h2)]
     s += bullets(["Nothing is extracted or copied: the songs play straight from the pack.",
                   "At startup the plugin writes, next to the pack, the hidden " + C(".id") + " file and a hidden "
