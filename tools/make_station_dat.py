@@ -6,10 +6,11 @@ Reads the MP3 files directly in the station folder (the music), the MP3 files
 in its DJ, Jingle and Commercials subfolders (like the game's stations) and its
 logo (logo.png, or the first .png/.jpg/.jpeg/.bmp/.gif), and writes
 
-    <out>/085-radio-stations/Jazz FM/Jazz FM.sc4radio
+    <out>/Jazz FM/Jazz FM.sc4radio
 
-ready to zip and share: whoever downloads it extracts it into their Plugins
-folder. The folder name is the station name.
+Copy that folder into Plugins/160-radio-stations/, zip it to share the station,
+or ship the .sc4radio file with sc4pac (subfolder 160-radio-stations). The folder name is
+the station name, stored in the pack.
 
 The file is a DBPF 1.0 archive (index 7.0, nothing compressed), see
 src/StationPack.h:
@@ -18,6 +19,8 @@ src/StationPack.h:
     0x5AD10CA5 / 0x5AD10CA3 / n..   jingles
     0x5AD10CA6 / 0x5AD10CA3 / n..   commercials   (instances unique across the four kinds)
     0x5AD10CA1 / 0x5AD10CA3 / 0     song list, UTF-8 lines "<instance hex>\\t<file name>"
+    0x5AD10CA7 / 0x5AD10CA3 / 0     the station name, UTF-8 (the folder name; used by
+                                    packs installed with sc4pac, whose folder has another name)
     0x5AD10CA2 / 0x5AD10CA3 / 0     the logo image
 """
 import argparse
@@ -29,6 +32,7 @@ from pathlib import Path
 TYPE_SONG = 0x5AD10CA0
 TYPE_SONG_LIST = 0x5AD10CA1
 TYPE_LOGO = 0x5AD10CA2
+TYPE_STATION_NAME = 0x5AD10CA7
 GROUP = 0x5AD10CA3
 # (type, subfolder, label): the subfolders are the ones the game's radio reads
 CLIP_KINDS = [(0x5AD10CA4, "DJ", "DJ"), (0x5AD10CA5, "Jingle", "jingles"), (0x5AD10CA6, "Commercials", "commercials")]
@@ -117,19 +121,20 @@ def main():
         sub = subfolder(folder, name)
         add(type_, mp3_files(sub) if sub else [], label)
     entries.append((TYPE_SONG_LIST, GROUP, 0, ("\n".join(lines) + "\n").encode("utf-8")))
+    entries.append((TYPE_STATION_NAME, GROUP, 0, station.encode("utf-8")))
 
     logo = find_logo(folder)
     if logo:
         entries.append((TYPE_LOGO, GROUP, 0, logo.read_bytes()))
 
-    out_dir = args.out / "085-radio-stations" / station
+    out_dir = args.out / station
     out_dir.mkdir(parents=True, exist_ok=True)
     out = out_dir / f"{station}.sc4radio"
     write_dbpf(out, entries)
     size = out.stat().st_size
     parts = ", ".join(f"{n} {label}" for label, n in counts.items())
     print(f"{out}: {parts}{', logo ' + logo.name if logo else ''}, {size / 1048576:.1f} MB")
-    print(f"Share the folder {args.out / '085-radio-stations'}: it goes into Documents\\SimCity 4\\Plugins.")
+    print(f"Copy the folder {out_dir} into Documents\\SimCity 4\\Plugins\\160-radio-stations.")
 
 
 if __name__ == "__main__":

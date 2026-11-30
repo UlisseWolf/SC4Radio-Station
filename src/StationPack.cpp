@@ -16,6 +16,7 @@ namespace
 		uint64_t modified = 0;
 		std::vector<StationPack::Song> songs;
 		uint32_t logoOffset = 0, logoSize = 0;
+		std::string stationName; // kTypeStationName, ANSI
 	};
 
 	// Filled at startup (PrepareStation), read-only afterwards: the game's
@@ -74,6 +75,20 @@ namespace
 		if (name.empty()) name = "song";
 		std::string lower = Lower(name);
 		if (lower.size() < 4 || lower.compare(lower.size() - 4, 4, ".mp3") != 0) name += ".mp3";
+		return name;
+	}
+
+	// A station name usable as a display name and in log lines: no path or
+	// control characters, no trailing dots or spaces. (SafeName is for song file
+	// names: it adds ".mp3".)
+	std::string StationNameText(std::string name)
+	{
+		for (char& c : name) {
+			if (c == '\\' || c == '/' || c == ':' || c == '*' || c == '?' || c == '"' || c == '<' || c == '>' || c == '|' ||
+				static_cast<unsigned char>(c) < 32) c = '_';
+		}
+		while (!name.empty() && (name.back() == ' ' || name.back() == '.')) name.pop_back();
+		while (!name.empty() && name.front() == ' ') name.erase(0, 1);
 		return name;
 	}
 
@@ -168,6 +183,13 @@ namespace
 						}
 						start = end + 1;
 					}
+				}
+				else if (e.type == StationPack::kTypeStationName && e.group == StationPack::kGroup && e.size > 0 && e.size < 1024) {
+					std::string text(e.size, '\0');
+					if (!ReadAt(file, e.offset, &text[0], e.size)) continue;
+					if (text.size() >= 3 && static_cast<unsigned char>(text[0]) == 0xEF) text.erase(0, 3); // BOM
+					while (!text.empty() && (text.back() == '\n' || text.back() == '\r' || text.back() == ' ' || text.back() == '\0')) text.pop_back();
+					pack.stationName = StationNameText(Utf8ToAnsi(text));
 				}
 				else if (e.type == StationPack::kTypeLogo && e.group == StationPack::kGroup && e.size > 0 && pack.logoSize == 0) {
 					pack.logoOffset = e.offset;
@@ -362,6 +384,32 @@ bool StationPack::HasPack(const std::string& stationDir)
 	return false;
 }
 
+std::string StationPack::StationName(const std::string& stationDir)
+{
+	const std::string dir = Lower(WithSlash(stationDir));
+	for (const auto& kv : g_packs) {
+		if (kv.second.stationDir == dir && !kv.second.stationName.empty()) return kv.second.stationName;
+	}
+	return std::string();
+}
+
+void StationPack::RemoveSharedCommercials(const std::string& customDir)
+{
+	const std::string shared = WithSlash(customDir) + "Commercials\\";
+	WIN32_FIND_DATAA fd;
+	HANDLE h = FindFirstFileA((shared + "*").c_str(), &fd);
+	if (h == INVALID_HANDLE_VALUE) return;
+	std::vector<std::string> folders;
+	do {
+		if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && std::strcmp(fd.cFileName, ".") && std::strcmp(fd.cFileName, "..")) {
+			folders.push_back(shared + fd.cFileName + "\\");
+		}
+	} while (FindNextFileA(h, &fd));
+	FindClose(h);
+	for (const std::string& f : folders) RemovePlaylist(f + kPlaylistName, f);
+	RemovePlaylist(shared + kPlaylistName, shared);
+}
+
 std::vector<uint8_t> StationPack::LogoBytes(const std::string& stationDir)
 {
 	std::vector<uint8_t> out;
@@ -472,7 +520,7 @@ void StationPack::PrepareClips(const std::vector<ClipFolders>& stations)
 			Logger::Write("Station packs: cannot create %s (error %lu)", t.folder.c_str(), GetLastError());
 			continue;
 		}
-		if (WritePlaylist(playlist, t.playlist)) Logger::Write("Station packs: %d %s in %s (%s)", t.count, labels[t.kind], t.folder.c_str(), who.c_str());
+		if (WritePlaylist(playlist, t.playlist)) Logger::Debug("Station packs: %d %s in %s (%s)", t.count, labels[t.kind], t.folder.c_str(), who.c_str());
 		else Logger::Write("Station packs: cannot write %s (error %lu)", playlist.c_str(), GetLastError());
 	}
 }

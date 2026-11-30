@@ -1,0 +1,5 @@
+// SC4Radio-Station - resources built into the DLL.
+#include "Resources.h"
+
+IDR_LOGO_GENESIS_WAVE RCDATA "ui/logos/genesis-wave-fm.png"
+IDR_LOGO_CITY_HALL    RCDATA "ui/logos/city-hall-fm.png"

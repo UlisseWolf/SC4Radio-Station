@@ -81,7 +81,7 @@ bool AudioSettings::Init()
 		return false;
 	}
 	reinterpret_cast<LoadTuningFn>(kLoadAudioTuning)();
-	Logger::Write("Volume ranges: music %u-%u, sound %u-%u",
+	Logger::Debug("Volume ranges: music %u-%u, sound %u-%u",
 		Global(kMusicMin), Global(kMusicMax), Global(kSoundMin), Global(kSoundMax));
 	g_ready = true;
 	return true;

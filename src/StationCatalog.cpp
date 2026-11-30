@@ -2,6 +2,7 @@
 #include "Logger.h"
 #include "StationLogo.h"
 #include "StationPack.h"
+#include "Resources.h"
 #include <windows.h>
 #include <algorithm>
 #include <cctype>
@@ -15,9 +16,43 @@ namespace
 		std::string folder;
 		std::string idName; // basename of the *.id file, the game uses its first 4 chars
 		std::string dir;    // full path with a trailing backslash
+		bool game = false;  // one of the game's own stations (<SC4>\Radio\Stations)
 	};
 
 	std::vector<FolderEntry> g_folders;
+	bool g_gameStationNames = true;
+
+	// The game's two stations, with the names and logos SC4Radio-Station gives them
+	// (logos built into the DLL, see src/Resources.rc and tools/make_station_logos.py).
+	struct GameStation { const char* key; const char* name; int logoResource; };
+	constexpr GameStation kGameStations[] = {
+		{ "krgn", "Genesis Wave FM", IDR_LOGO_GENESIS_WAVE },
+		{ "kmay", "City Hall FM", IDR_LOGO_CITY_HALL },
+	};
+
+	const GameStation* FindGameStation(const StationInfo& s)
+	{
+		if (!s.game) return nullptr;
+		for (const GameStation& g : kGameStations) {
+			if (std::memcmp(s.key.c, g.key, 4) == 0) return &g;
+		}
+		return nullptr;
+	}
+
+	// Bytes of a PNG built into the DLL (RCDATA), empty if missing.
+	std::vector<uint8_t> ResourceBytes(int id)
+	{
+		HMODULE module = nullptr;
+		GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+			reinterpret_cast<LPCSTR>(&ResourceBytes), &module);
+		HRSRC info = module ? FindResourceA(module, MAKEINTRESOURCEA(id), MAKEINTRESOURCEA(10)) : nullptr; // RT_RCDATA
+		HGLOBAL data = info ? LoadResource(module, info) : nullptr;
+		const void* bytes = data ? LockResource(data) : nullptr;
+		const DWORD size = info ? SizeofResource(module, info) : 0;
+		if (!bytes || size == 0) return {};
+		const uint8_t* p = static_cast<const uint8_t*>(bytes);
+		return std::vector<uint8_t>(p, p + size);
+	}
 
 	std::string Lower(std::string s)
 	{
@@ -114,55 +149,28 @@ namespace
 
 std::string StationInfo::DisplayName() const
 {
+	if (g_gameStationNames) {
+		if (const GameStation* g = FindGameStation(*this)) return g->name;
+	}
 	if (!folder.empty()) return folder;
 	std::string k = key.Str();
 	k.erase(std::find(k.begin(), k.end(), '\0'), k.end());
 	return k;
 }
 
-int StationCatalog::Scan(const std::string& gameRadioDir, const std::string& customDir)
+namespace
 {
-	g_folders.clear();
-	std::set<std::string> usedKeys;
+	std::vector<std::string> g_loaderDirs; // folders the game's loader reads custom stations from
+	std::string g_customDir;
 
-	// The game's stations: read only, the game loads them itself.
-	const std::string gameStations = WithSlash(gameRadioDir) + "Stations\\";
-	for (const std::string& folder : SubFolders(gameStations)) {
-		std::string id = FirstMatch(gameStations + folder + "\\*.id");
-		if (id.empty()) continue;
-		id = id.substr(0, id.size() - 3);
-		usedKeys.insert(Lower(id.substr(0, 4)));
-		g_folders.push_back({ folder, id, gameStations + folder + "\\" });
-	}
-
-	// Custom stations: <Plugins>\085-radio-stations\<station>\*.mp3
-	const std::string custom = WithSlash(customDir);
-	if (!DirExists(custom)) {
-		if (CreateDirectoryA(custom.c_str(), nullptr)) Logger::Write("Created %s for custom stations", custom.c_str());
-		return 0;
-	}
-
-	int count = 0;
-	for (const std::string& folder : SubFolders(custom)) {
-		const std::string stationDir = custom + folder + "\\";
-		// Songs in a .sc4radio pack: the hidden playlist makes the folder a station.
-		StationPack::PrepareStation(stationDir, folder);
-		if (!HasAudio(stationDir)) {
-			if (DirExists(stationDir + "Music") && HasAudio(stationDir + "Music\\")) {
-				Logger::Write("Station '%s': move the audio files from Music\\ up into the station folder", folder.c_str());
-			}
-			else {
-				Logger::Write("Folder '%s' has no audio files: ignored", folder.c_str());
-			}
-			continue;
-		}
-
-		// The game names a station after the first 4 characters of its .id
-		// file, so every custom station needs one with a unique name.
+	// The game names a station after the first 4 characters of its .id file, so
+	// every custom station needs one with a unique name. Returns "" on failure.
+	std::string EnsureId(const std::string& stationDir, const std::string& name, std::set<std::string>& usedKeys)
+	{
 		std::string id = FirstMatch(stationDir + "*.id");
 		if (!id.empty()) id = id.substr(0, id.size() - 3);
 		if (id.size() != 4 || usedKeys.count(Lower(id))) {
-			const std::string key = MakeUniqueKey(folder, usedKeys);
+			const std::string key = MakeUniqueKey(name, usedKeys);
 			const std::string newPath = stationDir + key + ".id";
 			bool ok;
 			if (id.empty()) {
@@ -174,17 +182,162 @@ int StationCatalog::Scan(const std::string& gameRadioDir, const std::string& cus
 				ok = MoveFileA((stationDir + id + ".id").c_str(), newPath.c_str()) != 0;
 			}
 			if (!ok) {
-				Logger::Write("Station '%s': cannot write %s (error %lu)", folder.c_str(), newPath.c_str(), GetLastError());
-				continue;
+				Logger::Write("Station '%s': cannot write %s (error %lu)", name.c_str(), newPath.c_str(), GetLastError());
+				return std::string();
 			}
 			SetFileAttributesA(newPath.c_str(), FILE_ATTRIBUTE_HIDDEN);
 			id = key;
 		}
 		usedKeys.insert(Lower(id));
-		g_folders.push_back({ folder, id, stationDir });
+		return id;
+	}
+
+	// Removes the plugin's files from a folder that is no longer a station
+	// (hidden .id files and the hidden playlist).
+	void RemoveStationFiles(const std::string& dir)
+	{
+		WIN32_FIND_DATAA fd;
+		HANDLE h = FindFirstFileA((dir + "*.id").c_str(), &fd);
+		if (h != INVALID_HANDLE_VALUE) {
+			do {
+				if (fd.dwFileAttributes & FILE_ATTRIBUTE_HIDDEN) {
+					const std::string path = dir + fd.cFileName;
+					SetFileAttributesA(path.c_str(), FILE_ATTRIBUTE_NORMAL);
+					DeleteFileA(path.c_str());
+				}
+			} while (FindNextFileA(h, &fd));
+			FindClose(h);
+		}
+		const std::string playlist = dir + StationPack::kPlaylistName;
+		if (GetFileAttributesA(playlist.c_str()) != INVALID_FILE_ATTRIBUTES) {
+			SetFileAttributesA(playlist.c_str(), FILE_ATTRIBUTE_NORMAL);
+			DeleteFileA(playlist.c_str());
+		}
+	}
+
+	bool NameTaken(const std::string& name)
+	{
+		for (const FolderEntry& e : g_folders) {
+			if (!e.game && _stricmp(e.folder.c_str(), name.c_str()) == 0) return true;
+		}
+		return false;
+	}
+}
+
+namespace
+{
+	std::string ParentFolder(std::string dir)
+	{
+		if (!dir.empty()) dir.pop_back();
+		const size_t slash = dir.find_last_of('\\');
+		return slash == std::string::npos ? std::string() : dir.substr(0, slash + 1);
+	}
+}
+
+int StationCatalog::Scan(const std::string& gameRadioDir, const std::string& pluginsDir)
+{
+	g_folders.clear();
+	g_loaderDirs.clear();
+	std::set<std::string> usedKeys;
+
+	// The game's stations: read only, the game loads them itself.
+	const std::string gameStations = WithSlash(gameRadioDir) + "Stations\\";
+	for (const std::string& folder : SubFolders(gameStations)) {
+		std::string id = FirstMatch(gameStations + folder + "\\*.id");
+		if (id.empty()) continue;
+		id = id.substr(0, id.size() - 3);
+		usedKeys.insert(Lower(id.substr(0, 4)));
+		g_folders.push_back({ folder, id, gameStations + folder + "\\", true });
+	}
+
+	// Custom stations: the folders of Plugins\\160-radio-stations\\ with a .sc4radio
+	// pack, installed by hand (160-radio-stations\\Jazz FM\\) or by sc4pac
+	// (160-radio-stations\\<package>.sc4pac\\). Stations anywhere else are not read.
+	// The station is named after the name stored in the pack, else the .sc4radio
+	// file; the first one found wins.
+	const std::string plugins = WithSlash(pluginsDir);
+	g_customDir = plugins;
+	const std::string radioFolder = plugins + kStationsFolderName + "\\";
+	if (!DirExists(radioFolder) && CreateDirectoryA(radioFolder.c_str(), nullptr)) {
+		Logger::Write("Created %s for custom stations", radioFolder.c_str());
+	}
+	if (!FirstMatch(radioFolder + "*.sc4radio").empty()) {
+		Logger::Write("A .sc4radio pack directly in %s is ignored: put each pack in its own folder (%s<Station>\\)", radioFolder.c_str(), radioFolder.c_str());
+	}
+	std::vector<std::string> dirs;
+	for (const std::string& sub : SubFolders(radioFolder)) {
+		const std::string dir = radioFolder + sub + "\\";
+		if (!FirstMatch(dir + "*.sc4radio").empty()) dirs.push_back(dir);
+		else if (HasAudio(dir)) Logger::Write("Folder '%s' has no .sc4radio pack: ignored (make one with make_station_dat.py)", sub.c_str());
+	}
+
+	// Plugins\150-mods\: only the station packages installed by sc4pac
+	// (<group>.<name>.<version>.sc4pac\ folders with a .sc4radio directly inside).
+	// Read after 160-radio-stations, so a station installed by hand wins.
+	const std::string modsFolder = plugins + kSc4pacModsFolderName + "\\";
+	for (const std::string& sub : SubFolders(modsFolder)) {
+		if (sub.size() <= 7 || _stricmp(sub.c_str() + sub.size() - 7, ".sc4pac") != 0) continue;
+		const std::string dir = modsFolder + sub + "\\";
+		if (!FirstMatch(dir + "*.sc4radio").empty()) dirs.push_back(dir);
+	}
+
+	int count = 0;
+	std::set<std::string> bases;
+	std::set<std::string> stationDirs;
+	for (const std::string& stationDir : dirs) {
+		const std::string packFile = FirstMatch(stationDir + "*.sc4radio");
+		std::string name = packFile.substr(0, packFile.size() - 9);
+		if (StationPack::PrepareStation(stationDir, name) == 0) {
+			RemoveStationFiles(stationDir);
+			continue;
+		}
+		const std::string stored = StationPack::StationName(stationDir);
+		if (!stored.empty()) name = stored;
+		if (NameTaken(name)) {
+			Logger::Write("Station '%s' in %s: a station with this name was found first, ignored", name.c_str(), stationDir.c_str());
+			RemoveStationFiles(stationDir);
+			continue;
+		}
+		const std::string id = EnsureId(stationDir, name, usedKeys);
+		if (id.empty()) continue;
+		Logger::Debug("Station '%s': %s%s", name.c_str(), stationDir.c_str(), packFile.c_str());
+		g_folders.push_back({ name, id, stationDir });
+		stationDirs.insert(Lower(stationDir));
+		bases.insert(ParentFolder(stationDir));
 		++count;
 	}
+
+	// The game's loader reads every subfolder of a base folder that has a .id
+	// file: remove the plugin's old .id files from folders that are no longer
+	// stations (emptied packs, packs moved away). Only folders the plugin wrote
+	// its playlist in are touched (150-mods holds every other sc4pac package too).
+	for (const std::string& base : bases) {
+		for (const std::string& sub : SubFolders(base)) {
+			const std::string dir = base + sub + "\\";
+			if (stationDirs.count(Lower(dir))) continue;
+			if (GetFileAttributesA((dir + StationPack::kPlaylistName).c_str()) != INVALID_FILE_ATTRIBUTES) RemoveStationFiles(dir);
+		}
+		g_loaderDirs.push_back(base);
+	}
+
+	// Versions up to 1.2.0 used Plugins\085-radio-stations\ with loose MP3 files.
+	const std::string old = plugins + "085-radio-stations\\";
+	if (DirExists(old)) {
+		for (const std::string& sub : SubFolders(old)) {
+			const std::string dir = old + sub + "\\";
+			if (stationDirs.count(Lower(dir))) continue;
+			RemoveStationFiles(dir);
+			if (HasAudio(dir)) {
+				Logger::Write("Folder '%s': loose audio files are no longer a station; make a .sc4radio pack of it", dir.c_str());
+			}
+		}
+	}
 	return count;
+}
+
+const std::vector<std::string>& StationCatalog::LoaderDirs()
+{
+	return g_loaderDirs;
 }
 
 std::vector<StationInfo> StationCatalog::List()
@@ -197,6 +350,7 @@ std::vector<StationInfo> StationCatalog::List()
 		for (const FolderEntry& e : g_folders) {
 			if (KeyMatches(e.idName, info.key)) {
 				info.folder = e.folder;
+				info.game = e.game;
 				break;
 			}
 		}
@@ -222,7 +376,7 @@ bool StationCatalog::Resolve(const std::string& rawText, StationInfo& out)
 
 	const std::string wanted = Lower(text);
 	for (const StationInfo& s : stations) {
-		if (Lower(s.folder) == wanted) { out = s; return true; }
+		if (Lower(s.DisplayName()) == wanted || Lower(s.folder) == wanted) { out = s; return true; }
 	}
 	for (const StationInfo& s : stations) {
 		std::string k = s.key.Str();
@@ -245,13 +399,18 @@ bool StationCatalog::Resolve(const std::string& rawText, StationInfo& out)
 
 void StationCatalog::PrepareClipPlaylists()
 {
-	// Every custom station takes part, with or without a pack, so that a
-	// shared folder (commercials) or an emptied pack loses its old playlist.
+	// Every custom station takes part, so that an emptied pack loses its old
+	// playlists. Each custom station reads its own commercials
+	// (<station>\Commercials\), not the loader's shared folder.
+	StationPack::RemoveSharedCommercials(g_customDir + "085-radio-stations\\");
 	std::vector<StationPack::ClipFolders> stations;
 	for (const StationInfo& s : List()) {
 		for (const FolderEntry& e : g_folders) {
 			if (!KeyMatches(e.idName, s.key)) continue;
-			if (e.dir.find(kCustomFolderName) == std::string::npos) break; // the game's own stations
+			if (e.game) break; // the game's own stations
+			if (!RadioHook::UseStationCommercials(s.index)) {
+				Logger::Write("Station '%s': cannot give it its own commercials folder", e.folder.c_str());
+			}
 			StationPack::ClipFolders c;
 			c.stationDir = e.dir;
 			c.stationName = e.folder;
@@ -260,6 +419,11 @@ void StationCatalog::PrepareClipPlaylists()
 		}
 	}
 	StationPack::PrepareClips(stations);
+}
+
+void StationCatalog::SetGameStationNames(bool enabled)
+{
+	g_gameStationNames = enabled;
 }
 
 void StationCatalog::PrepareLogos()
@@ -274,7 +438,14 @@ void StationCatalog::PrepareLogos()
 				break;
 			}
 		}
-		if (!image.empty()) Logger::Write("Station '%s': logo %s", s.DisplayName().c_str(), image.c_str());
+		if (image.empty() && packLogo.empty() && g_gameStationNames) {
+			if (const GameStation* g = FindGameStation(s)) {
+				packLogo = ResourceBytes(g->logoResource);
+				if (packLogo.empty()) Logger::Write("Station '%s': built-in logo missing", s.DisplayName().c_str());
+				else Logger::Debug("Station '%s': built-in logo", s.DisplayName().c_str());
+			}
+		}
+		if (!image.empty()) Logger::Debug("Station '%s': logo %s", s.DisplayName().c_str(), image.c_str());
 		StationLogo::Prepare(s.key.Str(), image, s.DisplayName(), packLogo.empty() ? nullptr : &packLogo);
 	}
 }

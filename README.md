@@ -9,14 +9,15 @@
 
 SC4Radio-Station is a DLL plugin for SimCity 4 Deluxe / Rush Hour (version 1.1.641). By default the game decides the
 music for you: the *Region* station plays in the region view and the *Mayor* station in a city. With this plugin you
-choose the station yourself, it keeps playing when you switch views, and adding a station takes nothing more than a
-folder of MP3 files.
+choose the station yourself, it keeps playing when you switch views, and a new station is a single `.sc4radio` file
+with its songs, clips, logo and name, installed by hand or with sc4pac.
 
 The idea comes from [ExtendedRadio](https://github.com/AlphaGaming7780/ExtendedRadio) for Cities: Skylines II. The
 plugin is built on the [gzcom-dll](https://github.com/SC4SDK/gzcom-dll) SDK.
 
-> **Status:** version 1.1.2, tested in game with SimCity 4 Deluxe 1.1.641 (Steam), station packs included. Bug
-> reports are welcome.
+> **Status:** version 1.3.0, tested in game with SimCity 4 Deluxe 1.1.641 (Steam): station packs in
+> `160-radio-stations` and from sc4pac, DJ announcements, jingles and per-station commercials. Bug reports are welcome
+> (with `DebugLog=true`, see [Configuration](#configuration)).
 >
 > **New to custom stations?** Read the manual [Creating a Radio Station](docs/Creating-a-Radio-Station.pdf) (PDF).
 
@@ -44,22 +45,30 @@ plugin is built on the [gzcom-dll](https://github.com/SC4SDK/gzcom-dll) SDK.
 
 - **Lock a station.** The station you choose keeps playing in the region view and in every city; the game's automatic
   switching is redirected to it.
-- **Custom stations without configuration.** A folder of MP3 files in `Plugins\085-radio-stations` is a station,
-  named after the folder, with its logo taken from an image in the folder. No `.ini`, `.id` or DAT file to write.
+- **Custom stations without configuration.** A station is one `.sc4radio` file in `Plugins\160-radio-stations`,
+  installed by hand or by sc4pac, with its songs, clips, logo and name inside. No `.ini`, `.id` or other file to write.
 - **Radio button.** A radio icon over the game window, in the region view and in cities, opens the dialog with one
   click; position and visibility are set in the INI.
 - **In-game dialog.** A *Radio Station* window in the game's own style: pick a station, previous / next station, skip song,
   and the music and sound effect volumes, with Accept and Cancel.
 - **Quick controls.** Pick, cycle and skip straight from the cheat box (Ctrl+X).
-- **Station packs.** A whole station in **one `.sc4radio` file**: music, DJ announcements, jingles, commercials and
-  logo. The songs play straight from the pack, nothing is extracted; `make_station_dat.py` creates it.
-- **DJ, jingles and commercials.** Like the game's stations, a station can have `DJ`, `Jingle` and `Commercials`
-  clips between songs, and you choose how often they play (`DJChance`, `JingleChance`, `CommercialChance`).
+- **Station packs.** A whole station in **one `.sc4radio` file**: music, DJ announcements, jingles, commercials,
+  logo and station name. The songs play straight from the pack, nothing is extracted. `make_station_dat.py` creates
+  it from a folder, or the **Radio Station** editor of [SC4 Modding Suite](https://github.com/UlisseWolf/SC4-Modding-Suite).
+- **sc4pac ready.** Station packages installed by sc4pac in `150-mods` are loaded too, keep their name across
+  updates and can depend on the plugin.
+- **DJ, jingles and commercials.** Like the game's stations, a station can have DJ announcements, jingles and
+  commercials between songs, each station with its own, and you choose how often they play (`DJChance`,
+  `JingleChance`, `CommercialChance`).
+- **The game's music, renamed.** The game's Region and Mayor stations appear as **Genesis Wave FM** and **City Hall
+  FM**, with original logos (`GameStationNames`).
 - **Songs in order.** Each station plays its songs in album order, from the first: by the ID3 track number, else by
   the number at the start of the file name, else alphabetically, instead of the game's random order (`SongOrder`).
 - **No silence.** Changing station starts its next song at once, and the next song follows without the game's
   4-second pause (`SongGap`).
 - **Remembers your choice.** The station is saved in `SC4RadioStation.ini` and locked again at the next start.
+- **Clear log.** `SC4RadioStation.log` lists the stations, the songs played and any problem; `DebugLog=true` adds the
+  details for bug reports, `DebugCheats=true` the commands `RadioClip` and `RadioInfo` for station makers.
 - **Safe.** It checks every address it changes before changing it, and stays off (with a line in the log) on any
   version other than 1.1.641. Nothing is changed on disk in the game folder; all changes are made in memory while
   the game runs.
@@ -77,17 +86,23 @@ plugin is built on the [gzcom-dll](https://github.com/SC4SDK/gzcom-dll) SDK.
 2. Copy the three files to the **top level** of the Plugins folder (`Documents\SimCity 4\Plugins`), not to a
    subfolder: the game loads DLL plugins only from there. `SC4RadioStation.dat` holds the dialog and the radio
    button.
-3. Start the game. `SC4RadioStation.log` appears next to the DLL and lists the stations it found:
+3. Start the game. The plugin creates `Plugins\160-radio-stations` for your stations, and `SC4RadioStation.log`
+   appears next to the DLL and lists the stations it found:
    ```
-   SC4Radio-Station 1.1.2
+   SC4Radio-Station 1.3.0
    Station packs (.sc4radio): enabled
-   Radio directory: C:\...\SimCity 4 Deluxe Edition\Radio\
-   Station 1: 'Mayor' (id kmay)
-   Station 2: 'Region' (id krgn)
+   Station 'Jazz FM': Jazz FM.sc4radio, 12 songs, 1 DJ, 1 jingles, 1 commercials, logo
+   Custom stations in 160-radio-stations\ and 150-mods\ (sc4pac): 1 found, 1 loaded
+   Station 1: 'City Hall FM' (id kmay)
+   Station 2: 'Genesis Wave FM' (id krgn)
+   Station 3: 'Jazz FM' (id jazz)
    Song order: track
    Song gap: 0 ms
-   Clip chances: DJ 50%, jingles 10%, commercials 10%
+   Clip chances: another song 75%, DJ 50%, jingles 10%, commercials 10%
    ```
+
+   With sc4pac, the DLL and the INI go to the top level of Plugins as well; the INI arrives as
+   `SC4RadioStation_sc4pacnew.ini`: rename it to `SC4RadioStation.ini` to use it (without it, the defaults apply).
 
 ## Usage
 
@@ -126,86 +141,115 @@ The game pauses while the dialog is open, as with its other dialogs.
 
 ## Adding a station
 
-Custom stations live in the **`085-radio-stations`** folder of your Plugins folder
-(`Documents\SimCity 4\Plugins\085-radio-stations`; the plugin creates it at the first start). Each subfolder is a
-station:
+> **Changed in 1.3.0.** A station is a `.sc4radio` pack in `160-radio-stations`; the `085-radio-stations` folder
+> and stations of loose MP3 files are gone. Make a pack of an old station folder with `make_station_dat.py` (below).
+
+Custom stations live in **`Plugins\160-radio-stations`** (the plugin creates it at the first start), one
+**`.sc4radio` file** (a station pack) per subfolder. The plugin also reads the station packages that **sc4pac**
+installed in `Plugins\150-mods` (`<group>.<name>.<version>.sc4pac` folders with a `.sc4radio` inside). Stations in
+any other folder, or not installed by sc4pac in `150-mods`, are not read.
 
 ```
-Plugins\085-radio-stations\
-├── Jazz FM\             the folder name is the station name
-│   ├── logo.png         the station logo (optional)
-│   ├── track01.mp3
-│   └── track02.mp3
-└── Rock City\
-    ├── track01.mp3
-    ├── DJ\              optional, like the game's stations
-    ├── Jingle\          optional
-    └── Commercials\     optional
+Plugins\160-radio-stations\
+├── Jazz FM\Jazz FM.sc4radio                                     installed by hand
+└── your-name.radio-rock-city.1.0.0.sc4pac\Rock City.sc4radio    installed by sc4pac
 ```
 
-- Put the audio files **directly in the station folder**. The game plays `.mp3`, `.wav` and `.xa` files and `.m3u` /
-  `.pls` playlists.
-- **Order:** songs play in album order, from the first, and start again from the first after the last:
-  1. by the **track number in the ID3 tags** (disc number first, if set), so a tagged album needs no renaming;
-  2. files without a track number by the **number at the start of the file name**: `01 - Intro.mp3`,
-     `02 - First song.mp3`, ...;
-  3. files with neither after them, in alphabetical order (numbers by value: `2` before `10`).
+- The pack holds the music, the DJ announcements, jingles and commercials, the logo and the **station name**.
+- One station per folder, directly in `160-radio-stations` (the plugin writes a hidden `.id` file and hidden
+  playlists next to the pack). A pack directly in `160-radio-stations`, or deeper than one folder, is not read.
+- The number 160 is even, like the folders sc4pac installs packages into, so station packages can be installed
+  there by sc4pac; files you put there by hand are left alone by sc4pac.
+- Restart the game to load new stations. The log lists each one: `Station 'Jazz FM': <path>`.
+- From the game folder only the game's own music is played: the `Region` and `Mayor` stations
+  (`<SimCity 4 folder>\Radio\Stations`), shown as **Genesis Wave FM** and **City Hall FM** with logos built into the
+  plugin (`GameStationNames`). Stations added to `Radio\Stations` are not loaded (the log names them): put them in
+  `160-radio-stations` as packs.
 
-  `SongOrder=alphabetical` uses only the file names; `SongOrder=shuffle` the game's random order.
-- **Logo:** `logo.png`, or else the first `.png`, `.jpg`, `.jpeg`, `.bmp` or `.gif` image in the station folder. Any
-  size works: it is fitted into a 96 × 96 square, keeping its proportions; a 96 × 96 image is shown pixel for pixel.
-  For the game's own stations the logo can also be in their `Music` subfolder (`Radio\Stations\Mayor\Music\`).
-  Without an image, the plugin draws a logo with the station's initials; the game's Region and Mayor stations get one
-  too.
-- Restart the game to load new stations.
-- Nothing else is needed. The game identifies stations by a 4-character name read from a `.id` file, so the plugin
-  writes a hidden one in each station folder (and renames it if two stations would clash). You never edit it.
-- The number 085 follows the [sc4pac](https://memo33.github.io/sc4pac/) convention: odd-numbered folders are for
-  files installed by hand and are never touched by sc4pac.
-- The game's own stations (`Region`, `Mayor` in `<SimCity 4 folder>\Radio\Stations`) keep working as before. The
-  track check boxes of the game's audio options cover only those two; a custom station plays every file in its folder.
+### Making a pack
 
-To share a station, zip its folder: whoever receives it extracts it into `085-radio-stations`.
-
-The manual [Creating a Radio Station](docs/Creating-a-Radio-Station.pdf) (PDF, also in the release zip) explains
-every step in detail: preparing and converting the audio files, setting the song order with tags or file names,
-making a logo, testing the station, sharing it and solving common problems. It is generated by
-`tools/make_manual.py` (`python tools/make_manual.py docs/Creating-a-Radio-Station.pdf`, needs ReportLab).
-
-## Station packs (.sc4radio)
-
-> **New in 1.1.0.** Songs and clips must be MP3 files.
-
-A station can keep all its songs, and its logo, in **one file** instead of loose MP3 files. The folder structure does
-not change: the pack goes in the station folder, and the folder name is still the station name.
+Prepare a folder named after the station:
 
 ```
-Plugins\085-radio-stations\
-└── Jazz FM\
-    └── Jazz FM.sc4radio
+Jazz FM\                the folder name is the station name
+├── logo.png            the station logo (optional)
+├── 01 - Intro.mp3      the music
+├── 02 - Blue Hour.mp3
+├── DJ\                 optional: DJ announcements
+├── Jingle\             optional: jingles
+└── Commercials\        optional: commercials (each station plays only its own)
 ```
 
-Create it with the script `make_station_dat.py` (Python 3, in the release zip and in `tools/`):
+Then pack it with the script `make_station_dat.py` (Python 3, in the release zip and in `tools/`), or with
+**RADIO PACK...** in [SC4 Modding Suite](https://github.com/UlisseWolf/SC4-Modding-Suite):
 
 ```
 python tools/make_station_dat.py "path\to\Jazz FM"
 ```
 
-It reads the MP3 files directly in the folder (the music), those in its `DJ`, `Jingle` and `Commercials`
-subfolders (announcements, jingles and commercials, as in the game's stations) and its logo (`logo.png`, or the
-first image), and writes
-`dist\085-radio-stations\Jazz FM\Jazz FM.sc4radio`, ready to zip. Song order, titles and artists still come from
-the ID3 tags inside the MP3 files.
+It writes `dist\Jazz FM\Jazz FM.sc4radio`: copy that folder into `Plugins\160-radio-stations`, or zip it to share
+the station.
 
-Nothing is extracted or copied: the songs play straight from the pack. At startup the plugin writes a hidden playlist
-(`_sc4radio-station.m3u`) in the station folder, next to the hidden `.id` file, and keeps it up to date; you never
-edit or share it. DJ, jingles and commercials get the same playlist in the folders the game reads them from: the game
-builds them as `DJ\<language>\`, `Jingle\<language>\` and `Commercials\<language>\` inside the station folder,
-so the plugin reads the folders from the loaded station and creates them, hidden, only when the pack has such clips.
-As in the game, commercials are shared: the game reads them from one folder for all the custom stations
-(`085-radio-stations\Commercials\<language>\`), so every station plays the commercials of every pack. A `.dat` file with songs in a station folder works too.
+- **Songs:** MP3 files. They play in album order, from the first, and start again after the last:
+  1. by the **track number in the ID3 tags** (disc number first, if set);
+  2. files without a track number by the **number at the start of the file name**: `01 - Intro.mp3`, ...;
+  3. the others after them, in alphabetical order (numbers by value: `2` before `10`).
+
+  `SongOrder=alphabetical` uses only the file names; `SongOrder=shuffle` the game's random order. Titles and artists
+  come from the ID3 tags.
+- **Logo:** `logo.png`, or else the first `.png`, `.jpg`, `.jpeg`, `.bmp` or `.gif` image. Any size works: it is
+  fitted into a 96 × 96 square, keeping its proportions; a 96 × 96 image is shown pixel for pixel. An image next to the
+  pack in the station folder wins over the one inside. Without a logo, the plugin draws one with the station's
+  initials. For the game's own stations a logo can be put in their folder or its `Music` subfolder.
+- **Name:** the pack stores the folder name; the station keeps it wherever the pack is installed.
+
+The manual [Creating a Radio Station](docs/Creating-a-Radio-Station.pdf) (PDF, also in the release zip) explains
+every step in detail: preparing and converting the audio files, setting the song order with tags or file names,
+making a logo, making the pack, testing the station, sharing it and solving common problems. It is generated by
+`tools/make_manual.py` (`python tools/make_manual.py docs/Creating-a-Radio-Station.pdf`, needs ReportLab).
+
+### How a pack plays
+
+Nothing is extracted or copied: the songs play straight from the pack. At startup the plugin writes, next to the
+pack, a hidden `.id` file (the game identifies stations by a 4-character name) and a hidden playlist
+(`_sc4radio-station.m3u`), and keeps them up to date; you never edit or share them. DJ, jingles and commercials get
+the same playlist in the folders the game reads them from (`DJ\<language>\`, `Jingle\<language>\`,
+`Commercials\<language>\` next to the pack, created hidden only when the pack has such clips). Each station plays only
+its own commercials: the plugin points every custom station at its own commercials folder (the game would read one
+folder for all of them).
 
 The format is a DBPF 1.0 archive with the songs stored uncompressed (see [`src/StationPack.h`](src/StationPack.h)).
+
+### Distributing a station with sc4pac
+
+sc4pac installs a package into `Plugins\<subfolder>\<group>.<name>.<version>.sc4pac\` and ships DBPF files, so a
+station is one `.sc4radio` pack: include it in the metadata and depend on the plugin. The plugin reads sc4pac
+packages in two subfolders:
+
+- `150-mods`, which the sc4pac Main channel already accepts: use it today;
+- `160-radio-stations`, once it is on the Main channel's list of subfolders (sc4pac-actions `lint.py`), or in a
+  channel that declares it with `subfolders:` in its lint configuration.
+
+sc4pac replaces the package
+folder on every update; the plugin writes its hidden files again at the next start, and the station keeps its name
+and its 4-character id. If two packs have the same station name, the first one found wins (the log says so).
+
+Example metadata:
+
+```yaml
+group: your-name
+name: radio-jazz-fm
+version: "1.0.0"
+subfolder: 150-mods
+dependencies:
+  - ulisse-wolf:sc4-radio-station
+assets:
+  - assetId: your-name-radio-jazz-fm
+    include:
+      - "/Jazz FM\\.sc4radio$"
+info:
+  summary: Jazz FM, a radio station for SC4Radio-Station
+```
 
 ## Languages
 
@@ -242,19 +286,23 @@ CommercialChance=default
 ShowIcon=true
 IconX=-8
 IconY=8
+GameStationNames=true
 DebugCheats=false
+DebugLog=false
 ```
 
 | Key | Default | Description |
 |---|---|---|
-| `Station` | `auto` | Station locked at startup: folder name or 4-character id; `auto` keeps the game's behaviour. |
+| `Station` | `auto` | Station locked at startup: shown name, folder name or 4-character id; `auto` keeps the game's behaviour. |
 | `RememberStation` | `true` | Saves the station chosen in the dialog or with the cheats to `Station`. |
 | `SongOrder` | `track` | `track`: songs by ID3 track number, else by the number at the start of the file name; `alphabetical`: by file name; `shuffle`: the game's random order. |
 | `SongGap` | `0` | Pause between two songs in milliseconds (0 to 60000). The game waits 4000; `default` restores it. |
 | `MusicChance` | `default` | Chance, 0 to 100 %, that a station plays another song before moving on to its next turn (DJ, jingle, commercial). The game's value is 75; lower it for more frequent clips. |
 | `DJChance`, `JingleChance`, `CommercialChance` | `default` | Chance, 0 to 100 %, that a station plays a DJ announcement, a jingle or a commercial when its turn comes between songs. `default` keeps the game's values: 50, 10 and 10. 0 = never, 100 = every time. |
 | `ShowIcon` | `true` | Shows the radio button over the game window. |
+| `GameStationNames` | `true` | Shows the game's Region and Mayor stations as **Genesis Wave FM** and **City Hall FM**, with their own logos (built into the DLL). `false` keeps the folder names and the initials. |
 | `DebugCheats` | `false` | Enables the debug commands `RadioClip` and `RadioInfo`. |
+| `DebugLog` | `false` | Detailed log for bug reports: every file access of the station packs, the playlists the game reads, list sizes and logo sources. Off, the log lists the stations, the songs played (`Playing '…'`) and any problem. |
 | `IconX`, `IconY` | `-8`, `8` | Button position in pixels from the left / top edge of the game window; a negative value is measured from the right / bottom edge. |
 
 ## How it works
@@ -275,8 +323,15 @@ main window after every `PostRegionInit` / `PostCityInit` message and brought to
 4-frame strip (disabled, normal, pressed, highlighted) like the game's toolbar icons.
 
 Custom stations are loaded with the game's own station loader: the plugin points the radio at
-`085-radio-stations`, empties the loader's `Stations\` and `Music\` path parts so that it scans that folder and
-reads the music from each station folder, then puts the game's stations back in front of the new ones.
+`160-radio-stations` (and at `150-mods` when it holds sc4pac station packages), empties the loader's `Stations\` and
+`Music\` path parts so that it scans that folder and reads the music from each station folder, keeps the stations of
+each run, then puts the game's Region and Mayor stations back in front of the new ones. Other stations the game
+loaded from its own `Radio\Stations` folder are left out.
+
+The game builds the commercials folder of every station it loads from the loader's base folder, so all custom
+stations would share one. The plugin writes `<station>\Commercials\<language>\` into each custom station's
+commercials folder (a game `cRZString`, through its own `cIGZString::FromChar`), and the game reads it whenever the
+station is activated: each station plays only its own commercials.
 
 The game keeps each station's songs in a list that it shuffles with `rand()` every time the station is activated
 (or sorts by file modification time, a mode it never uses). Unless `SongOrder=shuffle`, the plugin sets every
@@ -300,7 +355,8 @@ The song line reads the file the radio is playing from the radio itself and the 
 ID3v2 or ID3v1 tags, refreshed by a one-second Windows timer while the dialog is open.
 
 A GZWinBMP window shows its image without scaling, so the plugin fits each logo into 96 × 96 with Windows Imaging
-Component, saves it as a PNG in `%TEMP%\SC4RadioStation`, loads it with the game's Gimex image loader (the same call
+Component (a 96 × 96 image is copied pixel for pixel; the logos of Genesis Wave FM and City Hall FM are PNG resources
+of the DLL), saves it as a PNG in `%TEMP%\SC4RadioStation`, loads it with the game's Gimex image loader (the same call
 the game uses for images read from disk) and hands the buffer to the dialog's logo window.
 
 Station packs: the game's radio only plays files, so each song of a pack gets a virtual path
@@ -363,13 +419,13 @@ To release, merge `staging` into `master`, then tag the merge commit and push th
 
 ```sh
 git checkout master && git merge staging && git push origin master
-git tag v1.1.2 && git push origin v1.1.2
+git tag v1.3.0 && git push origin v1.3.0
 ```
 
 Anyone can check a download:
 
 ```sh
-gh attestation verify SC4RadioStation-v1.1.2-win32.zip --repo UlisseWolf/SC4Radio-Station \
+gh attestation verify SC4RadioStation-v1.3.0-win32.zip --repo UlisseWolf/SC4Radio-Station \
   --deny-self-hosted-runners --signer-repo memo33/sc4-dll-actions \
   --signer-digest c7aa3d2d748a9bd52a573a79f1f6ba78dde6f25f
 ```
@@ -393,17 +449,17 @@ Dependabot proposes updates of the actions to `master` once a month.
 | No `SC4RadioStation.log` | The DLL must be at the top level of `Plugins`, not in a subfolder. |
 | `Unsupported game build` in the log | Only version 1.1.641 is supported. |
 | A logo is not shown | The log says if the image could not be read (`Cannot read the logo`); the default logo is used instead. Convert the image to PNG. |
-| A station is missing from the list | It must be a subfolder of `Plugins\085-radio-stations` with audio files directly inside (not in a `Music` subfolder); the log says why a folder was skipped. Restart the game after adding it. |
+| A station is missing from the list | It must be a `.sc4radio` pack in its own folder directly in `Plugins\160-radio-stations`; the log lists `Station '…': <path>` for each pack found, and says why a pack was skipped (no songs, same name as another station). Restart the game after adding it. |
 | `Radio` does nothing | Type the command in the Ctrl+X box, without extra characters before it. |
 | `Radio` shows a plain list instead of the dialog, or no radio button | `SC4RadioStation.dat` is missing from the top level of `Plugins`. |
 | The radio button covers something | Move it with `IconX` / `IconY`, or hide it with `ShowIcon=false`. |
 | The volume controls are greyed out | The log says why (`Volume controls disabled`); the station controls still work. |
-| No music at all | Music must be on in the game's audio options (or in the dialog), and the station folder must contain MP3 files or a `.sc4radio` pack. |
-| A `.sc4radio` station is silent | The log shows `Station '…': … .sc4radio, N songs, …` at startup and `MP3 bridge: opening …` for each song; `MP3 bridge: unexpected …` means the game build is not the expected one. Songs must be stored uncompressed (the script does it). |
-| Songs play twice in a pack station | Remove the loose MP3 files once the pack is made. |
-| DJ clips, jingles or commercials never play | They play only when their turn comes and their chance wins: raise `DJChance` / `JingleChance` / `CommercialChance` (100 = every time), or lower `MusicChance`. With `DebugCheats=true`, `RadioClip DJ` (or `Jingle`, `Commercial`) plays one at once, and the startup line `Station '…' lists: …` in the log says how many clips each station has. |
+| No music at all | Music must be on in the game's audio options (or in the dialog). |
+| A `.sc4radio` station is silent | The log shows `Station '…': … .sc4radio, N songs, …` at startup and `Playing '…'` for each song; `MP3 bridge: unexpected …` means the game build is not the expected one. Songs must be stored uncompressed (the script and SC4 Modding Suite do it). |
+| The log is too short to find a bug | Set `DebugLog=true` in the INI and restart: the log then records every file the plugin reads from the packs, the playlists the game reads and the songs and clips of each station. |
+| DJ clips, jingles or commercials never play | They play only when their turn comes and their chance wins: raise `DJChance` / `JingleChance` / `CommercialChance` (100 = every time), or lower `MusicChance`. With `DebugCheats=true`, `RadioClip DJ` (or `Jingle`, `Commercial`) plays one at once, and the startup line `Station '…': … N DJ, N jingles, N commercials` in the log says how many clips each station has. |
 | A clip interrupts a song | Entering a city or going back to the region stops the song; the station then plays its next turn, which can be a clip. This is the game's behaviour. |
-| Commercials of another station play | Commercials are shared by all the custom stations, as in the game (`085-radio-stations\Commercials\<language>\`). |
+| An old station of loose MP3 files is gone | Since 1.3.0 a station is a `.sc4radio` pack: run `make_station_dat.py` on the folder and install the pack. The log names the old folders in `085-radio-stations`. |
 
 ## Contributing
 

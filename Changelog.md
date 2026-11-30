@@ -3,6 +3,44 @@
 All notable changes to SC4Radio-Station are listed here, newest first. Versions follow
 [Semantic Versioning](https://semver.org).
 
+## 1.3.0
+
+- **Custom stations live in `Plugins\160-radio-stations`**, one `.sc4radio` pack per subfolder, installed by hand
+  (`160-radio-stations\Jazz FM\Jazz FM.sc4radio`) or by **sc4pac** (`160-radio-stations\<package>.sc4pac\`).
+  The plugin also reads the station packages sc4pac installed in **`Plugins\150-mods`** (the `.sc4pac` package
+  folders with a `.sc4radio` inside), a subfolder the sc4pac Main channel already accepts. Stations in any other
+  folder are not read; of two stations with the same name, the one in `160-radio-stations` wins.
+  The `085-radio-stations` folder and stations of loose MP3 files are gone: make a pack of an old station with
+  `make_station_dat.py`; the log names the old folders that are no longer loaded, and the plugin removes its old
+  hidden files from them.
+- The hidden `.id` file and playlists go next to each pack (sc4pac replaces the package folder on update;
+  they are written again at the next start).
+- **Only the game's own music plays from the game folder**: the Region and Mayor stations. Stations added to
+  `<SimCity 4>\Radio\Stations` are no longer loaded (the log names them); make packs of them for
+  `160-radio-stations`.
+- Packs store the **station name** (new entry `0x5AD10CA7`, written by `make_station_dat.py` and SC4 Modding Suite),
+  so a station keeps its name and 4-character id wherever it is installed; without it, the `.sc4radio` file name.
+  Of two packs with the same name, the first one found wins.
+- **Each station has its own commercials**: every custom station reads `<station>\Commercials\<language>\` instead
+  of the folder the game shares between all custom stations; the old shared playlist is removed.
+- `make_station_dat.py` writes `dist\<Station>\<Station>.sc4radio`.
+- **Compact log**: by default the log lists the stations, one `Playing '<file>'` line per song from a pack, the
+  station choices, `Skip song` and any problem. `DebugLog=true` in the INI (off by default) adds the details for bug
+  reports: every file access of the station packs, the playlists the game reads, list sizes, logo sources.
+- Manual rewritten for packs: quick start, where stations live, making the pack, sharing by hand and with sc4pac.
+
+## 1.2.0
+
+- The game's own stations get a name and a logo: **Genesis Wave FM** (Region) and **City Hall FM** (Mayor), with
+  original logos built into the DLL (`tools/make_station_logos.py`). `GameStationNames=false` in the INI keeps the
+  folder names and the initials. A logo image in the station folder (or its `Music` subfolder) still wins.
+- `Radio Genesis Wave FM` and `Radio City Hall FM` lock the stations; `Radio Region`, `Radio Mayor`, `Radio krgn` and
+  `Radio kmay` still work, and so does a saved station from an older version.
+
+## 1.1.3
+
+- The captions of the < Station, Station > and Skip Song buttons are 1 pixel higher, centred in the button.
+
 ## 1.1.2
 
 - A 96 x 96 logo is shown pixel for pixel: the logo now fills the whole 96 x 96 frame (it was fitted into

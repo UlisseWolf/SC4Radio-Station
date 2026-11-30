@@ -145,12 +145,12 @@ namespace
 		// Diagnostics: shows whether the game keeps reading a song while it plays.
 		if (f->totalRead >= f->nextProgressLog) {
 			f->nextProgressLog += 1024 * 1024;
-			Logger::Write("MP3 bridge: %llu KB of '%s' read, at %u of %u", static_cast<unsigned long long>(f->totalRead / 1024),
+			Logger::Debug("MP3 bridge: %llu KB of '%s' read, at %u of %u", static_cast<unsigned long long>(f->totalRead / 1024),
 				f->name.substr(f->name.find_last_of('\\') + 1).c_str(), f->pos, static_cast<unsigned>(f->data.size()));
 		}
 		if (!f->loggedRead) {
 			f->loggedRead = true;
-			Logger::Write("MP3 bridge: first read of '%s' (%u of %u bytes requested)", f->name.c_str(), n, count);
+			Logger::Debug("MP3 bridge: first read of '%s' (%u of %u bytes requested)", f->name.c_str(), n, count);
 		}
 		return n;
 	}
@@ -199,7 +199,7 @@ namespace
 		if (*static_cast<void**>(file) == g_proxyVTable) *static_cast<void**>(file) = reinterpret_cast<void*>(kRZFileVTable);
 		auto it = g_files.find(file);
 		if (it != g_files.end()) {
-			Logger::Write("MP3 bridge: done with '%s' (%llu bytes read)", it->second->name.c_str(),
+			Logger::Debug("MP3 bridge: done with '%s' (%llu bytes read)", it->second->name.c_str(),
 				static_cast<unsigned long long>(it->second->totalRead));
 			g_files.erase(it);
 		}
@@ -211,7 +211,7 @@ namespace
 		if (s && StationPack::IsVirtual(s)) {
 			static std::set<std::string> logged;
 			Lock l;
-			if (logged.size() < 200 && logged.insert(s).second) Logger::Write("MP3 bridge: exists check for '%s' -> yes", s);
+			if (logged.size() < 200 && logged.insert(s).second) Logger::Debug("MP3 bridge: exists check for '%s' -> yes", s);
 			return true;
 		}
 		return reinterpret_cast<FileExistsFn>(kFileExists)(path);
@@ -240,7 +240,14 @@ namespace
 				Logger::Write("MP3 bridge: cannot read '%s' from its pack", path);
 				return false;
 			}
-			Logger::Write("MP3 bridge: opening '%s' (%u bytes)", path, static_cast<unsigned>(mem->data.size()));
+			if (Logger::IsDebug()) {
+				Logger::Debug("MP3 bridge: opening '%s' (%u bytes)", path, static_cast<unsigned>(mem->data.size()));
+			}
+			else {
+				// Compact log: one line per song played from a pack, with its file name only.
+				const char* slash = std::strrchr(path, '\\');
+				Logger::Write("Playing '%s'", slash ? slash + 1 : path);
+			}
 			{
 				Lock l;
 				g_files[file] = std::move(mem);

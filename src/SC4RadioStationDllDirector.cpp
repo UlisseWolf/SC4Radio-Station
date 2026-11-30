@@ -128,7 +128,10 @@ public:
 	bool PostAppInit() override
 	{
 		settings.Load(iniPath);
+		Logger::SetDebug(settings.debugLog);
+		if (settings.debugLog) Logger::Write("Debug log: on (DebugLog=true)");
 		RadioController::Init(iniPath, settings.rememberStation);
+		StationCatalog::SetGameStationNames(settings.gameStationNames);
 
 		cIGZFrameWork* framework = RZGetFrameWork();
 		if (!RadioHook::Init(framework)) {
@@ -141,13 +144,18 @@ public:
 
 		std::string radioDir = RadioHook::GetRadioDirectory();
 		if (radioDir.empty()) radioDir = ExeDirectory() + "Radio\\";
-		Logger::Write("Radio directory: %s", radioDir.c_str());
+		Logger::Debug("Radio directory: %s", radioDir.c_str());
 
-		const std::string customDir = UserPluginDirectory() + StationCatalog::kCustomFolderName + "\\";
-		const int customCount = StationCatalog::Scan(radioDir, customDir);
+		const std::string pluginsDir = UserPluginDirectory();
+		const int customCount = StationCatalog::Scan(radioDir, pluginsDir);
+		// Always: it also drops the stations added to the game's Radio folder.
+		const int loaded = RadioHook::LoadStationsFrom(StationCatalog::LoaderDirs());
 		if (customCount > 0) {
-			const int loaded = RadioHook::LoadStationsFrom(customDir);
-			Logger::Write("Custom stations in %s: %d found, %d loaded", customDir.c_str(), customCount, loaded);
+			Logger::Write("Custom stations in %s\\ and %s\\ (sc4pac): %d found, %d loaded", StationCatalog::kStationsFolderName,
+				StationCatalog::kSc4pacModsFolderName, customCount, loaded);
+		}
+		else {
+			Logger::Write("No custom stations: put each .sc4radio pack in its own folder of %s%s\\", pluginsDir.c_str(), StationCatalog::kStationsFolderName);
 		}
 
 		StationCatalog::PrepareClipPlaylists();

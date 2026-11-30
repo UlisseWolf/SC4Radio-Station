@@ -57,6 +57,8 @@ void RadioController::Cycle(int step)
 
 void RadioController::SkipSong()
 {
+	// Logged so that a song cut short by the player can be told from one skipped on purpose.
+	Logger::Write("Skip song");
 	RadioHook::PlayNextSong();
 }
 

@@ -35,6 +35,14 @@ add_library(SC4RadioStation SHARED
     ${GZCOM_DIR}/src/StringResourceManager.cpp
 )
 
+# Logos of the game's stations (src/Resources.rc).
+if (WIN32)
+    enable_language(RC)
+    target_sources(SC4RadioStation PRIVATE src/Resources.rc)
+    # the .rc file names the PNG files relative to the repository root
+    target_include_directories(SC4RadioStation PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+endif()
+
 target_include_directories(SC4RadioStation PRIVATE ${GZCOM_DIR}/include)
 target_link_libraries(SC4RadioStation PRIVATE shell32 ole32 windowscodecs uuid gdi32)
 target_compile_definitions(SC4RadioStation PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX _CRT_SECURE_NO_WARNINGS)

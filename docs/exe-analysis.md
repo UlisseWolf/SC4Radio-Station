@@ -119,7 +119,7 @@ pointer. It checks the first bytes of `0x4F2230` and `0x4F22C0` before using the
   `0x856DDBAC / 0x46A006B0 / 0x5AD10C72`, created as a child of `cISC4App::GetMainWindow()` and pulled to the front
   after each region or city init.
 
-## Custom stations (`085-radio-stations`)
+## Custom stations (`085-radio-stations` up to 1.2.0, `.sc4radio` packs below Plugins since 1.3.0)
 
 - The loader `0x8D49F8` builds `<radio dir>` + `[0xB16048]` (`"Stations\"`) as the folder to scan; for each station
   `+0x70` = scanned folder + subfolder + `\`, music folder `+0x84` = `+0x70` + `[0xB1604C]` (`"Music\"`), DJ `+0xA0`
@@ -247,7 +247,12 @@ pointer. It checks the first bytes of `0x4F2230` and `0x4F22C0` before using the
   not read (first test: 0 DJ, 0 commercials).
 - Commercials are shared: their folder (+0xBC) is built from the loader's base folder (`[ebp+0x14]`, the radio
   folder, here `085-radio-stations\`) and not from the station folder, so all the custom stations read
-  `085-radio-stations\Commercials\<language>\`. The plugin merges the commercials of every pack there.
+  `085-radio-stations\Commercials\<language>\`. Since 1.3.0 the plugin gives every custom station its own folder:
+  it writes `<station>\Commercials\` + the DJ folder's language part into +0xBC with the game cRZString's
+  `cIGZString::FromChar` (same vtable as +0xA0); Activate (slot 7) runs Refresh, which re-reads the folder.
+- The loader can run several times (one base folder each: since 1.3.0, the parent of every folder below Plugins
+  that holds a `.sc4radio` pack, e.g. `075-my-plugins\` and `150-mods\`): each run starts with `RemoveAllStations(true)`, so the plugin keeps a reference to the stations of
+  the previous runs and adds them all back after the game's own stations.
 - A station plays a kind of clip only if station slot 20 (`0x8D2EB0`) is true: the list is not empty and cIGZRadio
   slot 26 GetOption (`0x8D2BA3`) is true for 0 (DJ, byte +0x30), 1 (commercials, +0x31) or 2 (jingles). GetOption
   knows only 0, 1 and 3 (+0x32, language fallback), so jingles never play in the game; the options come from the
